@@ -1,5 +1,5 @@
 import { apiClient } from './apiClient';
-import type { PageResponse, YogaLogItem, YogaTodayResponse } from '../types';
+import type { PageResponse, YogaLogItem, YogaTodayResponse, YogaWeekdayTitleItem } from '../types';
 
 export const yogaService = {
   async getToday(): Promise<YogaTodayResponse> {
@@ -16,6 +16,11 @@ export const yogaService = {
     const { data } = await apiClient.get<PageResponse<YogaLogItem>>('/yoga/logs', {
       params: { page, size }
     });
+    return data;
+  },
+
+  async getScheduleTitles(): Promise<YogaWeekdayTitleItem[]> {
+    const { data } = await apiClient.get<YogaWeekdayTitleItem[]>('/yoga/schedules');
     return data;
   }
 };

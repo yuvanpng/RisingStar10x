@@ -13,6 +13,6 @@ public class HealthController {
 
     @GetMapping
     public ResponseEntity<Map<String, String>> health() {
-        return ResponseEntity.ok(Map.of("status", "UP", "service", "risingstar10x-backend"));
+        return ResponseEntity.ok(Map.of("status", "UP", "service", "RisingStar10x"));
     }
 }

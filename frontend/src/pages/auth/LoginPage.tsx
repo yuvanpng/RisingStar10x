@@ -5,12 +5,14 @@ import { ArrowRight, Eye, EyeOff, Lock, Mail } from 'lucide-react';
 import { AuthLayout } from '../../layouts/AuthLayout';
 import { authService } from '../../services/authService';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import type { ApiErrorPayload } from '../../types';
 import axios from 'axios';
 
 export function LoginPage() {
   const navigate = useNavigate();
   const { loginSuccess } = useAuth();
+  const { t } = useLanguage();
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPass, setShowPass] = useState(false);
@@ -44,9 +46,9 @@ export function LoginPage() {
           }
           return;
         }
-        setError(data.message || 'Unable to log in.');
+        setError(data.message || t('auth.login.errorFallback'));
       } else {
-        setError('Network error. Please try again.');
+        setError(t('auth.login.errorFallback'));
       }
     } finally {
       setLoading(false);
@@ -59,7 +61,7 @@ export function LoginPage() {
   };
 
   return (
-    <AuthLayout title="Welcome Back" subtitle="Sign in to your daily wellness plan">
+    <AuthLayout title={t('auth.login.title')} subtitle={t('auth.login.subtitle')}>
       <form onSubmit={handleSubmit} className="space-y-4">
         {error && (
           <motion.div
@@ -73,7 +75,7 @@ export function LoginPage() {
 
         <div>
           <label className="block text-xs font-semibold text-slate-500 mb-1.5">
-            Email or Username
+            {t('auth.login.emailOrUsername')}
           </label>
           <div className="relative">
             <Mail className="w-4 h-4 text-slate-400 absolute left-4 top-1/2 -translate-y-1/2 pointer-events-none" />
@@ -83,7 +85,7 @@ export function LoginPage() {
               autoComplete="username"
               value={identifier}
               onChange={(e) => setIdentifier(e.target.value)}
-              placeholder="you@gmail.com or username"
+              placeholder={t('auth.login.emailOrUsernamePlaceholder')}
               className="wellness-input pl-11"
             />
           </div>
@@ -91,9 +93,9 @@ export function LoginPage() {
 
         <div>
           <div className="flex items-center justify-between mb-1.5">
-            <label className="block text-xs font-semibold text-slate-500">Password</label>
+            <label className="block text-xs font-semibold text-slate-500">{t('auth.login.password')}</label>
             <Link to="/forgot-password" className="text-xs font-semibold text-slate-700 hover:underline">
-              Forgot password?
+              {t('auth.login.forgotPassword')}
             </Link>
           </div>
           <div className="relative">
@@ -124,15 +126,15 @@ export function LoginPage() {
           disabled={loading}
           className="w-full flex items-center justify-center gap-2 wellness-btn-primary py-3.5 text-sm disabled:opacity-60"
         >
-          {loading ? 'Signing in...' : 'Sign In'}
+          {loading ? t('auth.login.signingIn') : t('auth.login.signIn')}
           {!loading && <ArrowRight className="w-4 h-4" />}
         </motion.button>
       </form>
 
       <p className="mt-5 text-center text-sm text-slate-500">
-        New to RisingStar10x?{' '}
+        {t('auth.login.newHere')}{' '}
         <Link to="/signup" className="font-semibold text-[#111315] hover:underline">
-          Create account
+          {t('auth.login.createAccount')}
         </Link>
       </p>
     </AuthLayout>

@@ -3,6 +3,8 @@ package com.risingstar10x.mastery;
 import com.risingstar10x.audit.AuditService;
 import com.risingstar10x.common.exception.ApiException;
 import com.risingstar10x.config.TimeConfig;
+import com.risingstar10x.content.Category;
+import com.risingstar10x.content.CategoryRepository;
 import com.risingstar10x.content.PublicationStatus;
 import com.risingstar10x.membership.MembershipService;
 import org.springframework.http.HttpStatus;
@@ -22,6 +24,7 @@ public class MasteryService {
     private final MasteryCourseRepository courseRepository;
     private final MasterySessionRepository sessionRepository;
     private final MasteryProgressRepository progressRepository;
+    private final CategoryRepository categoryRepository;
     private final MembershipService membershipService;
     private final AuditService auditService;
     private final Clock clock;
@@ -30,6 +33,7 @@ public class MasteryService {
             MasteryCourseRepository courseRepository,
             MasterySessionRepository sessionRepository,
             MasteryProgressRepository progressRepository,
+            CategoryRepository categoryRepository,
             MembershipService membershipService,
             AuditService auditService,
             Clock clock
@@ -37,9 +41,19 @@ public class MasteryService {
         this.courseRepository = courseRepository;
         this.sessionRepository = sessionRepository;
         this.progressRepository = progressRepository;
+        this.categoryRepository = categoryRepository;
         this.membershipService = membershipService;
         this.auditService = auditService;
         this.clock = clock;
+    }
+
+    private void requireCategoryUnlocked(String slug) {
+        categoryRepository.findBySlug(slug)
+                .filter(Category::isLocked)
+                .ifPresent(c -> {
+                    throw new ApiException(HttpStatus.FORBIDDEN, "CATEGORY_LOCKED",
+                            "This category is currently locked by the administrator.");
+                });
     }
 
     @Transactional(readOnly = true)
@@ -78,6 +92,7 @@ public class MasteryService {
     @Transactional(readOnly = true)
     public CourseDetailDto getCourseDetail(UUID userId, String courseSlug) {
         membershipService.requireActiveMembership(userId);
+        requireCategoryUnlocked(courseSlug);
         MasteryCourse course = getPublishedCourse(courseSlug);
         List<MasterySession> sessions = getPublishedSessions(course.getId());
         Map<UUID, OffsetDateTime> completedMap = getCompletedMap(userId, course.getId());
@@ -103,6 +118,7 @@ public class MasteryService {
     @Transactional(readOnly = true)
     public SessionDetailDto getSessionDetail(UUID userId, String courseSlug, UUID sessionId) {
         membershipService.requireActiveMembership(userId);
+        requireCategoryUnlocked(courseSlug);
         MasteryCourse course = getPublishedCourse(courseSlug);
         List<MasterySession> sessions = getPublishedSessions(course.getId());
         Map<UUID, OffsetDateTime> completedMap = getCompletedMap(userId, course.getId());
@@ -150,6 +166,7 @@ public class MasteryService {
         if (course.getPublicationStatus() != PublicationStatus.PUBLISHED) {
             throw new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "Course is not available.");
         }
+        requireCategoryUnlocked(course.getSlug());
 
         List<MasterySession> sessions = getPublishedSessions(course.getId());
         Map<UUID, OffsetDateTime> completedMap = getCompletedMap(userId, course.getId());

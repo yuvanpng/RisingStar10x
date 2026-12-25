@@ -3,14 +3,17 @@ import { motion } from 'framer-motion';
 import { AlertTriangle, Calendar, Clock, LayoutDashboard, LogOut, RefreshCw, ShieldAlert, ShieldCheck, Sparkles } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { authService } from '../../services/authService';
 import { membershipService } from '../../services/membershipService';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { LanguageSwitcher } from '../../components/common/LanguageSwitcher';
 import type { ApiErrorPayload, Membership, ReactivationRequest } from '../../types';
 import axios from 'axios';
 
 export function MembershipStatusPage() {
   const { user, isAdmin, logout, refreshUser } = useAuth();
+  const { t, locale } = useLanguage();
   const [membership, setMembership] = useState<Membership | null>(null);
   const [history, setHistory] = useState<Membership[]>([]);
   const [latestRequest, setLatestRequest] = useState<ReactivationRequest | null>(null);
@@ -39,7 +42,7 @@ export function MembershipStatusPage() {
       setHistory(hist.content);
       setLatestRequest(req);
     } catch {
-      setLoadError('Unable to load membership details right now.');
+      setLoadError(t('membership.loadError'));
     } finally {
       setLoading(false);
     }
@@ -61,7 +64,7 @@ export function MembershipStatusPage() {
     setProfileErr('');
     const trimmed = profileName.trim();
     if (trimmed.length < 2) {
-      setProfileErr('Full name must be at least 2 characters.');
+      setProfileErr(t('membership.nameMinError'));
       return;
     }
     setSavingProfile(true);
@@ -69,12 +72,12 @@ export function MembershipStatusPage() {
       await authService.updateProfile(trimmed);
       await refreshUser();
       setEditingProfile(false);
-      setProfileMsg('Profile updated.');
+      setProfileMsg(t('membership.profileUpdated'));
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.data) {
-        setProfileErr((err.response.data as ApiErrorPayload).message || 'Could not update profile.');
+        setProfileErr((err.response.data as ApiErrorPayload).message || t('membership.profileError'));
       } else {
-        setProfileErr('Could not update profile.');
+        setProfileErr(t('membership.profileError'));
       }
     } finally {
       setSavingProfile(false);
@@ -89,10 +92,10 @@ export function MembershipStatusPage() {
       const req = await membershipService.submitReactivation(note);
       setLatestRequest(req);
       setNote('');
-      setFeedback('Reactivation request submitted! An administrator will review it shortly.');
+      setFeedback(t('membership.requestSubmitted'));
       await refreshUser();
     } catch {
-      setFeedback('Unable to submit reactivation request right now.');
+      setFeedback(t('membership.requestError'));
     } finally {
       setSubmitting(false);
     }
@@ -103,34 +106,35 @@ export function MembershipStatusPage() {
   return (
     <div className="min-h-screen bg-[#F7F8F5] pb-24">
       <header className="sticky top-0 z-30 bg-[#F7F8F5]/90 backdrop-blur-md px-4 py-4">
-        <div className="mx-auto max-w-lg flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-full bg-lime-200 text-[#111315] flex items-center justify-center font-display font-bold text-sm">
+        <div className="mx-auto max-w-lg flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 rounded-full bg-lime-200 text-[#111315] flex items-center justify-center font-display font-bold text-sm shrink-0">
               {user.fullName.charAt(0).toUpperCase()}
             </div>
-            <span className="font-display font-bold text-[#111315] tracking-tight">Membership</span>
+            <span className="font-display font-bold text-[#111315] tracking-tight truncate">{t('membership.title')}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
             {user.accountStatus === 'ACTIVE' && (
               <Link
                 to="/dashboard"
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#111315] text-white px-3.5 py-2 text-xs font-semibold"
+                className="inline-flex items-center gap-1.5 rounded-full bg-[#111315] text-white px-3 py-2 text-xs font-semibold"
               >
-                <LayoutDashboard className="w-3.5 h-3.5" /> Today's Plan
+                <LayoutDashboard className="w-3.5 h-3.5" /> {t('membership.todaysPlan')}
               </Link>
             )}
             {isAdmin && (
               <Link
                 to="/admin"
-                className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-[#111315]"
+                className="rounded-full bg-white border border-slate-200 px-3 py-2 text-xs font-semibold text-[#111315]"
               >
-                Admin
+                {t('membership.admin')}
               </Link>
             )}
+            <LanguageSwitcher />
             <button
               onClick={logout}
               className="rounded-full bg-white border border-slate-200 p-2 text-slate-600 hover:bg-slate-100 transition"
-              aria-label="Sign out"
+              aria-label={t('common.signOut')}
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -149,7 +153,7 @@ export function MembershipStatusPage() {
           <div className="wellness-card p-4 border-rose-200 bg-rose-50 flex items-center justify-between">
             <p className="text-xs font-semibold text-rose-700">{loadError}</p>
             <button onClick={loadData} className="text-xs font-bold text-rose-800 underline">
-              Retry
+              {t('dashboard.retry')}
             </button>
           </div>
         )}
@@ -161,7 +165,7 @@ export function MembershipStatusPage() {
         >
           <div className="flex items-start justify-between gap-3">
             <div>
-              <p className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">Preferred Member</p>
+              <p className="text-[11px] uppercase tracking-wider text-slate-500 font-bold">{t('membership.preferredMember')}</p>
               <h1 className="font-display text-2xl font-extrabold text-[#111315] mt-0.5">{user.fullName}</h1>
               <p className="text-xs text-slate-500 mt-0.5">{user.email}</p>
             </div>
@@ -172,18 +176,18 @@ export function MembershipStatusPage() {
             <div className="mt-5 grid grid-cols-2 gap-3">
               <div className="rounded-2xl bg-white/90 p-3.5 border border-lime-200/60">
                 <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-                  <Clock className="w-3.5 h-3.5 text-lime-600" /> Remaining
+                  <Clock className="w-3.5 h-3.5 text-lime-600" /> {t('membership.remaining')}
                 </div>
                 <p className="mt-1 font-display text-2xl font-extrabold text-[#111315]">
-                  {membership.daysRemaining} <span className="text-sm font-semibold text-slate-500">days</span>
+                  {membership.daysRemaining} <span className="text-sm font-semibold text-slate-500">{t('common.days')}</span>
                 </p>
               </div>
               <div className="rounded-2xl bg-white/90 p-3.5 border border-lime-200/60">
                 <div className="flex items-center gap-1.5 text-xs text-slate-500 font-medium">
-                  <Calendar className="w-3.5 h-3.5 text-amber-500" /> Valid Until
+                  <Calendar className="w-3.5 h-3.5 text-amber-500" /> {t('membership.validUntil')}
                 </div>
                 <p className="mt-1.5 text-sm font-bold text-[#111315]">
-                  {new Date(membership.expiresAt).toLocaleDateString('en-IN', {
+                  {new Date(membership.expiresAt).toLocaleDateString(locale, {
                     day: 'numeric',
                     month: 'short',
                     year: 'numeric'
@@ -195,7 +199,7 @@ export function MembershipStatusPage() {
 
           <div className="mt-4 pt-3 border-t border-lime-200/60 flex items-center justify-between">
             <span className="text-xs text-slate-600">
-              {user.username ? `Username: @${user.username}` : user.email}
+              {user.username ? `${t('membership.username')}: @${user.username}` : user.email}
             </span>
             <button
               type="button"
@@ -206,7 +210,7 @@ export function MembershipStatusPage() {
               }}
               className="text-xs font-semibold text-emerald-700 hover:underline"
             >
-              {editingProfile ? 'Cancel' : 'Edit Profile'}
+              {editingProfile ? t('common.cancel') : t('membership.editProfile')}
             </button>
           </div>
 
@@ -222,7 +226,7 @@ export function MembershipStatusPage() {
                 maxLength={120}
                 value={profileName}
                 onChange={(e) => setProfileName(e.target.value)}
-                placeholder="Full Name"
+                placeholder={t('membership.fullName')}
                 className="w-full rounded-xl border border-slate-200 bg-white px-3 py-2 text-sm"
               />
               <button
@@ -230,7 +234,7 @@ export function MembershipStatusPage() {
                 disabled={savingProfile}
                 className="wellness-btn-primary px-4 py-2 text-xs disabled:opacity-60"
               >
-                {savingProfile ? 'Saving...' : 'Save Changes'}
+                {savingProfile ? t('common.saving') : t('membership.saveChanges')}
               </button>
             </form>
           )}
@@ -246,9 +250,9 @@ export function MembershipStatusPage() {
               <ShieldAlert className="w-5 h-5 text-slate-700" />
             </div>
             <div>
-              <h2 className="font-display font-bold text-[#111315]">Account Deactivated</h2>
+              <h2 className="font-display font-bold text-[#111315]">{t('membership.deactivatedTitle')}</h2>
               <p className="mt-1 text-sm text-slate-600">
-                Your account has been deactivated by an administrator. Protected learning content and reactivation requests are disabled.
+                {t('membership.deactivatedFullDesc')}
               </p>
             </div>
           </motion.div>
@@ -264,9 +268,9 @@ export function MembershipStatusPage() {
               <Clock className="w-5 h-5 text-sky-600" />
             </div>
             <div>
-              <h2 className="font-display font-bold text-[#111315]">Awaiting Admin Approval</h2>
+              <h2 className="font-display font-bold text-[#111315]">{t('membership.pendingApprovalTitle')}</h2>
               <p className="mt-1 text-sm text-slate-600">
-                Your request is in the review queue. Once approved, your 30-day membership will activate immediately.
+                {t('membership.reactivationPendingDesc')}
               </p>
             </div>
           </motion.div>
@@ -283,12 +287,12 @@ export function MembershipStatusPage() {
                 <ShieldCheck className="w-5 h-5 text-lime-700" />
               </div>
               <div>
-                <h2 className="font-display font-bold text-[#111315] text-sm">All 9 Categories Unlocked</h2>
-                <p className="text-xs text-slate-500">Jump back into today's wellness plan</p>
+                <h2 className="font-display font-bold text-[#111315] text-sm">{t('membership.allCategoriesUnlocked')}</h2>
+                <p className="text-xs text-slate-500">{t('membership.jumpBack')}</p>
               </div>
             </div>
             <Link to="/dashboard" className="wellness-btn-primary px-4 py-2 text-xs">
-              Open
+              {t('common.open')}
             </Link>
           </motion.div>
         )}
@@ -305,12 +309,12 @@ export function MembershipStatusPage() {
               </div>
               <div>
                 <h2 className="font-display font-bold text-[#111315]">
-                  {user.accountStatus === 'REJECTED' ? 'Request Not Approved' : 'Membership Expired'}
+                  {user.accountStatus === 'REJECTED' ? t('membership.rejectedTitle') : t('membership.expiredTitle')}
                 </h2>
                 <p className="mt-1 text-sm text-slate-600">
                   {latestRequest?.adminNote
-                    ? `Admin note: "${latestRequest.adminNote}"`
-                    : 'Your 30-day period has ended. Submit a reactivation request to restore access.'}
+                    ? t('membership.adminNote', { note: latestRequest.adminNote })
+                    : t('membership.expiredDesc')}
                 </p>
               </div>
             </div>
@@ -326,7 +330,7 @@ export function MembershipStatusPage() {
                 rows={3}
                 value={note}
                 onChange={(e) => setNote(e.target.value)}
-                placeholder="Optional note for the administrator..."
+                placeholder={t('membership.notePlaceholder')}
                 className="wellness-input"
               />
               <motion.button
@@ -336,7 +340,7 @@ export function MembershipStatusPage() {
                 className="w-full flex items-center justify-center gap-2 wellness-btn-primary py-3.5 text-sm"
               >
                 <RefreshCw className={`w-4 h-4 ${submitting ? 'animate-spin' : ''}`} />
-                {submitting ? 'Submitting...' : 'Request Reactivation'}
+                {submitting ? t('membership.submittingRequest') : t('membership.requestReactivation')}
               </motion.button>
             </form>
           </motion.section>
@@ -346,10 +350,10 @@ export function MembershipStatusPage() {
         <section className="wellness-card p-5">
           <div className="flex items-center gap-2 mb-3">
             <Sparkles className="w-4 h-4 text-lime-600" />
-            <h3 className="font-display font-bold text-[#111315] text-base">Membership History</h3>
+            <h3 className="font-display font-bold text-[#111315] text-base">{t('membership.historyTitle')}</h3>
           </div>
           {history.length === 0 ? (
-            <p className="text-sm text-slate-500">No membership periods recorded yet.</p>
+            <p className="text-sm text-slate-500">{t('membership.noHistory')}</p>
           ) : (
             <div className="space-y-2.5">
               {history.map((item) => (
@@ -359,13 +363,13 @@ export function MembershipStatusPage() {
                 >
                   <div>
                     <p className="text-xs font-bold text-[#111315]">
-                      {new Date(item.startAt).toLocaleDateString('en-IN')} →{' '}
-                      {new Date(item.expiresAt).toLocaleDateString('en-IN')}
+                      {new Date(item.startAt).toLocaleDateString(locale)} →{' '}
+                      {new Date(item.expiresAt).toLocaleDateString(locale)}
                     </p>
                     {item.notes && <p className="text-xs text-slate-500 mt-0.5">{item.notes}</p>}
                   </div>
                   <span className="text-[11px] font-bold px-3 py-1 rounded-full bg-white text-slate-700">
-                    {item.status}
+                    {t(`status.${item.status}`)}
                   </span>
                 </div>
               ))}

@@ -244,7 +244,8 @@ public class DashboardService {
                         c.getModuleType(),
                         c.getThumbnailUrl(),
                         c.getAccentColor(),
-                        c.getDisplayOrder()
+                        c.getDisplayOrder(),
+                        c.isLocked()
                 ))
                 .toList();
     }

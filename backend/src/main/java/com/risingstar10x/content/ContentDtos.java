@@ -12,6 +12,58 @@ public final class ContentDtos {
 
     private ContentDtos() {}
 
+    public record CreateCategoryRequest(
+            @NotBlank(message = "Category name is required")
+            @Size(max = 100, message = "Category name cannot exceed 100 characters")
+            String name,
+
+            @Size(max = 60, message = "Slug cannot exceed 60 characters")
+            String slug,
+
+            @NotBlank(message = "Description is required")
+            String description,
+
+            @NotBlank(message = "Module type is required")
+            String moduleType,
+
+            @NotBlank(message = "Thumbnail URL is required")
+            String thumbnailUrl,
+
+            @NotBlank(message = "Accent color is required")
+            @Size(max = 20, message = "Accent color cannot exceed 20 characters")
+            String accentColor,
+
+            @Min(value = 1, message = "Display order must be at least 1")
+            int displayOrder,
+
+            boolean locked
+    ) {}
+
+    public record UpdateCategoryRequest(
+            @NotBlank(message = "Category name is required")
+            @Size(max = 100, message = "Category name cannot exceed 100 characters")
+            String name,
+
+            @NotBlank(message = "Description is required")
+            String description,
+
+            @NotBlank(message = "Thumbnail URL is required")
+            String thumbnailUrl,
+
+            @NotBlank(message = "Accent color is required")
+            @Size(max = 20, message = "Accent color cannot exceed 20 characters")
+            String accentColor,
+
+            @Min(value = 1, message = "Display order must be at least 1")
+            int displayOrder,
+
+            boolean locked
+    ) {}
+
+    public record CategoryLockRequest(
+            boolean locked
+    ) {}
+
     public record ContentItemSummaryDto(
             UUID id,
             UUID categoryId,
@@ -53,13 +105,10 @@ public final class ContentDtos {
             @Size(max = 180, message = "Title cannot exceed 180 characters")
             String title,
 
-            @NotBlank(message = "Short description is required")
             String shortDescription,
 
-            @NotBlank(message = "Detailed description is required")
             String detailedDescription,
 
-            @NotBlank(message = "Educational text is required")
             String educationalText,
 
             @NotNull(message = "Media type is required")

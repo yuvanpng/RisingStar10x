@@ -13,12 +13,15 @@ import {
   Compass,
   Flame,
   Home,
+  Lock,
   Sparkles,
   User as UserIcon
 } from 'lucide-react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { dashboardService } from '../../services/dashboardService';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageSwitcher } from '../../components/common/LanguageSwitcher';
 import { resolveMediaUrl } from '../../utils/mediaUrl';
 import type { UserDashboardResponse } from '../../types';
 import axios from 'axios';
@@ -31,6 +34,7 @@ const TONE_CLASSES: Record<string, string> = {
 
 export function UserDashboardPage() {
   const { user } = useAuth();
+  const { t, tc, locale } = useLanguage();
   const navigate = useNavigate();
   const [data, setData] = useState<UserDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
@@ -59,7 +63,7 @@ export function UserDashboardPage() {
         if (axios.isAxiosError(err) && err.response?.status === 403) {
           navigate('/membership', { replace: true });
         } else {
-          setError('Unable to load your dashboard right now.');
+          setError(t('dashboard.loadError'));
         }
       })
       .finally(() => {
@@ -179,9 +183,9 @@ export function UserDashboardPage() {
     return (
       <div className="min-h-screen bg-[#F7F8F5] flex items-center justify-center px-4">
         <div className="wellness-card p-6 max-w-sm w-full text-center space-y-3">
-          <p className="text-sm font-semibold text-rose-700">{error || 'Dashboard unavailable.'}</p>
+          <p className="text-sm font-semibold text-rose-700">{error || t('dashboard.loadError')}</p>
           <button onClick={() => loadDashboard(selectedDate)} className="wellness-btn-primary px-5 py-2.5 text-xs">
-            Retry
+            {t('dashboard.retry')}
           </button>
         </div>
       </div>
@@ -220,7 +224,7 @@ export function UserDashboardPage() {
     const summary = summaryByDate.get(iso);
     return {
       iso,
-      label: d.toLocaleDateString('en-US', { weekday: 'short' }),
+      label: d.toLocaleDateString(locale, { weekday: 'short' }),
       num: d.getDate(),
       isToday: iso === todayStr,
       isSelected: iso === activeDateStr,
@@ -232,10 +236,10 @@ export function UserDashboardPage() {
   });
 
   const planHeading = isViewingToday
-    ? "Today's plan"
+    ? t('dashboard.todaysPlan')
     : isViewingYesterday
-      ? "Yesterday's plan"
-      : activeDateObj.toLocaleDateString('en-IN', {
+      ? t('dashboard.yesterdaysPlan')
+      : activeDateObj.toLocaleDateString(locale, {
           weekday: 'short',
           month: 'short',
           day: 'numeric'
@@ -245,36 +249,37 @@ export function UserDashboardPage() {
     <div className="min-h-screen bg-[#F7F8F5] pb-28">
       {/* Top Mobile Header ("Hi, James" + circular action icons) */}
       <header className="sticky top-0 z-30 bg-[#F7F8F5]/90 backdrop-blur-md px-4 pt-4 pb-3">
-        <div className="mx-auto max-w-2xl flex items-center justify-between">
-          <div className="flex items-center gap-3">
+        <div className="mx-auto max-w-2xl flex items-center justify-between gap-2">
+          <div className="flex items-center gap-3 min-w-0">
             <Link
               to="/membership"
-              className="h-11 w-11 rounded-full bg-gradient-to-br from-lime-300 to-emerald-400 flex items-center justify-center font-display font-extrabold text-[#111315] shadow-sm"
+              className="h-11 w-11 rounded-full bg-gradient-to-br from-lime-300 to-emerald-400 flex items-center justify-center font-display font-extrabold text-[#111315] shadow-sm shrink-0"
             >
               {firstName.charAt(0).toUpperCase()}
             </Link>
-            <div>
-              <p className="font-display font-bold text-[#111315] text-base leading-tight">
-                Hi, {firstName}
+            <div className="min-w-0">
+              <p className="font-display font-bold text-[#111315] text-base leading-tight truncate">
+                {t('dashboard.hi', { name: firstName })}
               </p>
               <p className="text-[11px] font-medium text-slate-500">
-                {data.membership ? `${data.membership.daysRemaining} days left` : 'Active Member'}
+                {data.membership ? t('dashboard.daysLeft', { days: data.membership.daysRemaining }) : t('dashboard.activeMember')}
               </p>
             </div>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <LanguageSwitcher />
             <Link
               to="/membership"
               className="h-10 w-10 rounded-full bg-white border border-slate-200/80 flex items-center justify-center text-[#111315] shadow-sm"
-              aria-label="Membership Calendar"
+              aria-label={t('dashboard.membershipCalendar')}
             >
               <Calendar className="w-4 h-4" />
             </Link>
             <button
               onClick={() => setShowNotifications(!showNotifications)}
               className="relative h-10 w-10 rounded-full bg-white border border-slate-200/80 flex items-center justify-center text-[#111315] shadow-sm"
-              aria-label="Notifications"
+              aria-label={t('dashboard.notifications')}
             >
               <Bell className="w-4 h-4" />
               {data.unreadNotificationsCount > 0 && (
@@ -294,26 +299,26 @@ export function UserDashboardPage() {
             className="wellness-card p-4 space-y-2.5"
           >
             <div className="flex items-center justify-between">
-              <h3 className="font-display font-bold text-sm text-[#111315]">Notifications</h3>
+              <h3 className="font-display font-bold text-sm text-[#111315]">{t('dashboard.notifications')}</h3>
               <div className="flex items-center gap-3">
                 {data.unreadNotificationsCount > 0 && (
                   <button
                     onClick={handleMarkAllRead}
                     className="text-xs font-semibold text-emerald-700 hover:underline"
                   >
-                    Mark all read
+                    {t('dashboard.markAllRead')}
                   </button>
                 )}
                 <button
                   onClick={() => setShowNotifications(false)}
                   className="text-xs font-semibold text-slate-400 hover:text-slate-600"
                 >
-                  Close
+                  {t('common.close')}
                 </button>
               </div>
             </div>
             {data.recentNotifications.length === 0 ? (
-              <p className="text-xs text-slate-500">You are all caught up.</p>
+              <p className="text-xs text-slate-500">{t('dashboard.caughtUp')}</p>
             ) : (
               data.recentNotifications.map((n) => (
                 <div
@@ -343,7 +348,7 @@ export function UserDashboardPage() {
               </h1>
               {!isViewingToday && (
                 <p className="text-xs font-medium text-slate-500 mt-0.5">
-                  Viewing previous day progress
+                  {t('dashboard.viewingPrevious')}
                 </p>
               )}
             </div>
@@ -354,14 +359,14 @@ export function UserDashboardPage() {
                   onClick={() => setSelectedDate(null)}
                   className="rounded-full bg-[#111315] text-white px-2.5 py-1 text-[11px] font-bold hover:bg-slate-800 transition"
                 >
-                  Today
+                  {t('common.today')}
                 </button>
               )}
               <button
                 type="button"
                 onClick={() => setSelectedDate(shiftIsoDate(activeDateStr, -1))}
                 disabled={switchingDate}
-                aria-label="Previous day"
+                aria-label={t('common.previousDay')}
                 className="h-7 w-7 rounded-full bg-white border border-slate-200/80 flex items-center justify-center text-slate-600 hover:border-slate-300 disabled:opacity-40 transition"
               >
                 <ChevronLeft className="w-3.5 h-3.5" />
@@ -373,13 +378,13 @@ export function UserDashboardPage() {
                   setSelectedDate(next >= todayStr ? null : next);
                 }}
                 disabled={isViewingToday || switchingDate}
-                aria-label="Next day"
+                aria-label={t('common.nextDay')}
                 className="h-7 w-7 rounded-full bg-white border border-slate-200/80 flex items-center justify-center text-slate-600 hover:border-slate-300 disabled:opacity-40 transition"
               >
                 <ChevronRight className="w-3.5 h-3.5" />
               </button>
               <span className="text-xs font-semibold text-slate-400 pl-1">
-                {activeDateObj.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
+                {activeDateObj.toLocaleDateString(locale, { month: 'short', year: 'numeric' })}
               </span>
             </div>
           </div>
@@ -395,7 +400,7 @@ export function UserDashboardPage() {
                 type="button"
                 disabled={d.isFuture || switchingDate}
                 onClick={() => setSelectedDate(d.isToday ? null : d.iso)}
-                aria-label={`${d.label} ${d.num}${d.allCompleted ? ', all tasks completed' : ''}`}
+                aria-label={`${d.label} ${d.num}${d.allCompleted ? `, ${t('dashboard.allTasksCompleted')}` : ''}`}
                 className={`flex flex-col items-center gap-1 group ${
                   d.isFuture ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
                 }`}
@@ -456,7 +461,7 @@ export function UserDashboardPage() {
                 {isCompleted && (
                   <span
                     className="absolute -top-1.5 -right-1.5 h-6 w-6 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-sm ring-2 ring-[#F7F8F5]"
-                    aria-label="Completed"
+                    aria-label={t('common.completed')}
                   >
                     <Check className="w-3.5 h-3.5 stroke-[3]" />
                   </span>
@@ -477,8 +482,8 @@ export function UserDashboardPage() {
                     )}
                   </div>
                   <div className="min-w-0 flex-1">
-                    <p className="font-display font-bold text-sm text-[#111315] truncate">{act.title}</p>
-                    <p className="text-xs text-slate-500 truncate">{act.subtitle}</p>
+                    <p className="font-display font-bold text-sm text-[#111315] truncate">{tc(act.title)}</p>
+                    <p className="text-xs text-slate-500 truncate">{tc(act.subtitle)}</p>
                     <div className="mt-2 flex items-center gap-2.5 max-w-[240px]">
                       <div className="h-2 flex-1 rounded-full bg-[#EAECE6] overflow-hidden">
                         <div
@@ -495,14 +500,14 @@ export function UserDashboardPage() {
                           isCompleted ? 'text-emerald-600' : 'text-slate-500'
                         }`}
                       >
-                        {act.progressLabel === 'Explore' ? 'Explore' : `${act.progressPercent}%`}
+                        {act.progressLabel === 'Explore' ? t('dashboard.explore') : `${act.progressPercent}%`}
                       </span>
                     </div>
                   </div>
                 </div>
 
                 {act.actionLabel === 'Start' ? (
-                  <span className="wellness-btn-primary px-4 py-2 text-xs shrink-0">Start</span>
+                  <span className="wellness-btn-primary px-4 py-2 text-xs shrink-0">{t('common.start')}</span>
                 ) : (
                   <span className="h-9 w-9 rounded-full bg-[#F2F4EE] flex items-center justify-center text-slate-600 shrink-0">
                     <ChevronRight className="w-4 h-4" />
@@ -521,14 +526,13 @@ export function UserDashboardPage() {
           const completedDueCount = dueHabits.filter((h) => h.completedToday).length;
           const habitPercent =
             dueHabits.length === 0 ? 0 : Math.round((completedDueCount / dueHabits.length) * 100);
-          const dayShortNames = ['', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'];
 
           const formatScheduleLabel = (h: (typeof allHabits)[number]) => {
             if (h.occurrenceType === 'TIMES_PER_WEEK') {
-              return `${h.completedThisWeek}/${h.weeklyTarget} this week`;
+              return t('dashboard.habitWeeklyTarget', { done: h.completedThisWeek, target: h.weeklyTarget });
             }
-            if (h.specificDays.length === 7) return 'Daily';
-            return h.specificDays.map((d) => dayShortNames[d]).join(', ');
+            if (h.specificDays.length === 7) return t('dashboard.daily');
+            return h.specificDays.map((d) => t(`dashboard.dayShort.${d}`)).join(', ');
           };
 
           if (allHabits.length === 0) return null;
@@ -539,11 +543,11 @@ export function UserDashboardPage() {
                 <div className="flex items-center gap-2">
                   <CheckSquare className="w-4 h-4 text-lime-600" />
                   <h2 className="font-display font-bold text-base text-[#111315]">
-                    Habit Checklist
+                    {t('dashboard.habitChecklist')}
                   </h2>
                   {!isViewingToday && (
                     <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
-                      Read-only
+                      {t('dashboard.readOnly')}
                     </span>
                   )}
                 </div>
@@ -555,7 +559,7 @@ export function UserDashboardPage() {
                         : 'bg-[#EAECE6] text-slate-700'
                     }`}
                   >
-                    {completedDueCount}/{dueHabits.length} done
+                    {t('dashboard.habitsFraction', { done: completedDueCount, total: dueHabits.length })}
                   </span>
                 )}
               </div>
@@ -611,10 +615,10 @@ export function UserDashboardPage() {
                             habit.completedToday ? 'line-through text-slate-400' : 'text-[#111315]'
                           }`}
                         >
-                          {habit.title}
+                          {tc(habit.title)}
                         </p>
                         {habit.description && (
-                          <p className="text-xs text-slate-500 truncate mt-0.5">{habit.description}</p>
+                          <p className="text-xs text-slate-500 truncate mt-0.5">{tc(habit.description)}</p>
                         )}
                       </div>
 
@@ -644,7 +648,7 @@ export function UserDashboardPage() {
                         showOffDayHabits ? 'rotate-180' : ''
                       }`}
                     />
-                    Scheduled other days ({offDayHabits.length})
+                    {t('dashboard.scheduledOtherDays', { count: offDayHabits.length })}
                   </button>
                   {showOffDayHabits && (
                     <div className="mt-1.5 space-y-1.5">
@@ -655,10 +659,10 @@ export function UserDashboardPage() {
                         >
                           <div className="min-w-0">
                             <p className="font-display font-semibold text-xs text-slate-700 truncate">
-                              {habit.title}
+                              {tc(habit.title)}
                             </p>
                             {habit.description && (
-                              <p className="text-[11px] text-slate-400 truncate">{habit.description}</p>
+                              <p className="text-[11px] text-slate-400 truncate">{tc(habit.description)}</p>
                             )}
                           </div>
                           <span className="rounded-full bg-[#F2F4EE] px-2.5 py-0.5 text-[10px] font-semibold text-slate-500 shrink-0">
@@ -684,21 +688,21 @@ export function UserDashboardPage() {
           <div className="space-y-1.5">
             <span className="inline-flex items-center gap-1 rounded-full bg-white/80 px-2.5 py-0.5 text-[11px] font-bold text-lime-950">
               <Sparkles className="w-3 h-3 text-lime-600" />
-              30-Day Wellness Pass
+              {t('dashboard.wellnessPass')}
             </span>
             <h2 className="font-display font-extrabold text-lg text-[#111315]">
-              {data.learningProgress.overallPercent}% Mastery Progress
+              {t('dashboard.masteryProgress', { percent: data.learningProgress.overallPercent })}
             </h2>
             <p className="text-xs text-slate-700">
               {data.membership
-                ? `${data.membership.daysRemaining} days remaining in your current cycle`
-                : 'Active membership'}
+                ? t('dashboard.daysRemainingCycle', { days: data.membership.daysRemaining })
+                : t('dashboard.activeMembership')}
             </p>
           </div>
           <Link
             to="/membership"
             className="h-10 w-10 rounded-full bg-white/90 flex items-center justify-center text-[#111315] shadow-sm shrink-0"
-            aria-label="View membership"
+            aria-label={t('membership.title')}
           >
             <ChevronRight className="w-5 h-5" />
           </Link>
@@ -708,9 +712,21 @@ export function UserDashboardPage() {
         <section className="space-y-3">
           <div className="flex items-center justify-between">
             <h2 className="font-display text-lg font-extrabold text-[#111315]">
-              Explore 9 Categories
+              {t('dashboard.exploreCountCategories', { count: data.categories.length })}
             </h2>
-            <span className="text-xs font-semibold text-slate-400">All unlocked</span>
+            {(() => {
+              const lockedCount = data.categories.filter((c) => c.locked).length;
+              return (
+                <span className="text-xs font-semibold text-slate-400">
+                  {lockedCount === 0
+                    ? t('dashboard.allUnlocked')
+                    : t('dashboard.someUnlocked', {
+                        unlocked: data.categories.length - lockedCount,
+                        total: data.categories.length
+                      })}
+                </span>
+              );
+            })()}
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
@@ -722,33 +738,62 @@ export function UserDashboardPage() {
                     ? `/mastery/${cat.slug}`
                     : `/categories/${cat.slug}`;
 
+              const isLocked = Boolean(cat.locked);
+
               return (
                 <motion.div
                   key={cat.slug}
                   initial={{ opacity: 0, scale: 0.96 }}
                   animate={{ opacity: 1, scale: 1 }}
                   transition={{ delay: 0.03 * idx }}
-                  whileTap={{ scale: 0.97 }}
-                  onClick={() => navigate(targetRoute)}
-                  className="cursor-pointer rounded-[24px] bg-white border border-slate-200/70 overflow-hidden shadow-sm hover:shadow-md transition flex flex-col"
+                  whileTap={isLocked ? undefined : { scale: 0.97 }}
+                  onClick={() => {
+                    if (!isLocked) navigate(targetRoute);
+                  }}
+                  aria-disabled={isLocked}
+                  className={`rounded-[24px] overflow-hidden shadow-sm transition flex flex-col border ${
+                    isLocked
+                      ? 'cursor-not-allowed bg-slate-100 border-slate-300/80 grayscale opacity-85'
+                      : 'cursor-pointer bg-white border-slate-200/70 hover:shadow-md'
+                  }`}
                 >
                   <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden">
                     <img
                       src={resolveMediaUrl(cat.thumbnailUrl)}
-                      alt={cat.title}
+                      alt={tc(cat.title)}
                       loading="lazy"
-                      className="w-full h-full object-cover"
+                      className={`w-full h-full object-cover ${isLocked ? 'grayscale contrast-90 brightness-90' : ''}`}
                     />
                     <span className="absolute top-2 left-2 rounded-full bg-black/65 backdrop-blur-sm text-white px-2 py-0.5 text-[10px] font-semibold">
-                      {cat.moduleType === 'MASTERY' ? 'Course' : cat.moduleType === 'YOGA' ? 'Daily' : 'Guide'}
+                      {cat.moduleType === 'MASTERY'
+                        ? t('dashboard.badge.course')
+                        : cat.moduleType === 'YOGA'
+                          ? t('dashboard.badge.daily')
+                          : t('dashboard.badge.guide')}
                     </span>
+                    {isLocked && (
+                      <div className="absolute inset-0 bg-black/35 flex items-center justify-center">
+                        <span className="h-10 w-10 rounded-full bg-black/80 text-white flex items-center justify-center shadow-md ring-2 ring-white/40">
+                          <Lock className="w-4 h-4" />
+                        </span>
+                      </div>
+                    )}
                   </div>
                   <div className="p-3 flex-1 flex flex-col justify-between">
                     <div>
-                      <h3 className="font-display font-bold text-sm text-[#111315] leading-snug">
-                        {cat.title}
-                      </h3>
-                      <p className="mt-1 text-[11px] text-slate-500 line-clamp-2">{cat.description}</p>
+                      <div className="flex items-center justify-between gap-1.5">
+                        <h3
+                          className={`font-display font-bold text-sm leading-snug ${
+                            isLocked ? 'text-slate-600' : 'text-[#111315]'
+                          }`}
+                        >
+                          {tc(cat.title)}
+                        </h3>
+                        {isLocked && (
+                          <Lock className="w-3.5 h-3.5 text-slate-500 shrink-0" aria-label={t('common.locked')} />
+                        )}
+                      </div>
+                      <p className="mt-1 text-[11px] text-slate-500 line-clamp-2">{tc(cat.description)}</p>
                     </div>
                   </div>
                 </motion.div>
@@ -762,19 +807,19 @@ export function UserDashboardPage() {
       <nav className="fixed bottom-4 left-1/2 -translate-x-1/2 z-40 w-[calc(100%-2rem)] max-w-md rounded-full bg-[#111315] text-white px-5 py-2.5 shadow-xl shadow-black/20 flex items-center justify-around">
         <Link to="/dashboard" className="flex flex-col items-center gap-0.5 text-lime-300">
           <Home className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">Today</span>
+          <span className="text-[10px] font-semibold">{t('dashboard.nav.today')}</span>
         </Link>
         <Link to="/yoga" className="flex flex-col items-center gap-0.5 text-slate-300 hover:text-white">
           <Flame className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">Yoga</span>
+          <span className="text-[10px] font-semibold">{t('dashboard.nav.yoga')}</span>
         </Link>
         <Link to="/mastery/life-mastery" className="flex flex-col items-center gap-0.5 text-slate-300 hover:text-white">
           <Compass className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">Mastery</span>
+          <span className="text-[10px] font-semibold">{t('dashboard.nav.mastery')}</span>
         </Link>
         <Link to="/membership" className="flex flex-col items-center gap-0.5 text-slate-300 hover:text-white">
           <UserIcon className="w-5 h-5" />
-          <span className="text-[10px] font-semibold">Account</span>
+          <span className="text-[10px] font-semibold">{t('dashboard.nav.account')}</span>
         </Link>
       </nav>
     </div>

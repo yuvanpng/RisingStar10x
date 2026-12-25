@@ -4,6 +4,8 @@ import com.risingstar10x.audit.AuditService;
 import com.risingstar10x.common.dto.PageResponse;
 import com.risingstar10x.common.exception.ApiException;
 import com.risingstar10x.config.TimeConfig;
+import com.risingstar10x.content.Category;
+import com.risingstar10x.content.CategoryRepository;
 import com.risingstar10x.membership.MembershipService;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
@@ -29,6 +31,7 @@ public class YogaService {
 
     private final YogaScheduleRepository scheduleRepository;
     private final YogaLogRepository logRepository;
+    private final CategoryRepository categoryRepository;
     private final MembershipService membershipService;
     private final AuditService auditService;
     private final Clock clock;
@@ -36,20 +39,32 @@ public class YogaService {
     public YogaService(
             YogaScheduleRepository scheduleRepository,
             YogaLogRepository logRepository,
+            CategoryRepository categoryRepository,
             MembershipService membershipService,
             AuditService auditService,
             Clock clock
     ) {
         this.scheduleRepository = scheduleRepository;
         this.logRepository = logRepository;
+        this.categoryRepository = categoryRepository;
         this.membershipService = membershipService;
         this.auditService = auditService;
         this.clock = clock;
     }
 
+    private void requireYogaUnlocked() {
+        categoryRepository.findBySlug("yoga")
+                .filter(Category::isLocked)
+                .ifPresent(c -> {
+                    throw new ApiException(HttpStatus.FORBIDDEN, "CATEGORY_LOCKED",
+                            "This category is currently locked by the administrator.");
+                });
+    }
+
     @Transactional(readOnly = true)
     public YogaTodayResponse getTodayAndPending(UUID userId) {
         membershipService.requireActiveMembership(userId);
+        requireYogaUnlocked();
 
         LocalDate today = LocalDate.now(clock.withZone(TimeConfig.IST_ZONE));
         LocalDate yesterday = today.minusDays(1);
@@ -76,6 +91,7 @@ public class YogaService {
     @Transactional
     public YogaLogDto completeSession(UUID userId, LocalDate sessionDate) {
         membershipService.requireActiveMembership(userId);
+        requireYogaUnlocked();
 
         LocalDate today = LocalDate.now(clock.withZone(TimeConfig.IST_ZONE));
         LocalDate yesterday = today.minusDays(1);
@@ -111,6 +127,7 @@ public class YogaService {
     @Transactional(readOnly = true)
     public PageResponse<YogaLogDto> getHistory(UUID userId, Pageable pageable) {
         membershipService.requireActiveMembership(userId);
+        requireYogaUnlocked();
         return getHistoryForAdmin(userId, pageable);
     }
 
@@ -125,6 +142,15 @@ public class YogaService {
     @Transactional(readOnly = true)
     public List<YogaSchedule> getAllSchedules() {
         return scheduleRepository.findAllByOrderByWeekdayAsc();
+    }
+
+    @Transactional(readOnly = true)
+    public List<YogaWeekdayTitleDto> getScheduleTitlesForMember(UUID userId) {
+        membershipService.requireActiveMembership(userId);
+        requireYogaUnlocked();
+        return scheduleRepository.findAllByOrderByWeekdayAsc().stream()
+                .map(s -> new YogaWeekdayTitleDto(s.getWeekday(), s.getTitle()))
+                .toList();
     }
 
     @Transactional

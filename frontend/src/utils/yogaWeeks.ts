@@ -40,6 +40,32 @@ export function getMondayOfWeek(isoDate: string): Date {
   return date;
 }
 
+export interface WeekDayEntry {
+  sessionDate: string;
+  weekdayName: string;
+  weekdayNumber: number; // 1 = Mon .. 7 = Sun
+}
+
+/** Returns each day in the current week from Monday up to todayIso (newest first). */
+export function getCurrentWeekDaysUpToDate(todayIso?: string): WeekDayEntry[] {
+  const referenceIso = todayIso || toIsoDate(new Date());
+  const end = parseLocalDate(referenceIso);
+  const cursor = getMondayOfWeek(referenceIso);
+  const days: WeekDayEntry[] = [];
+
+  while (cursor <= end) {
+    const jsDay = cursor.getDay();
+    days.push({
+      sessionDate: toIsoDate(cursor),
+      weekdayName: cursor.toLocaleDateString('en-US', { weekday: 'long' }),
+      weekdayNumber: jsDay === 0 ? 7 : jsDay
+    });
+    cursor.setDate(cursor.getDate() + 1);
+  }
+
+  return days.reverse();
+}
+
 export function buildWeekMetadata(weekStart: Date): {
   weekStartIso: string;
   weekEndIso: string;

@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import axios from 'axios';
 import { AuthLayout } from '../../layouts/AuthLayout';
 import { authService } from '../../services/authService';
+import { useLanguage } from '../../context/LanguageContext';
 import type { ApiErrorPayload } from '../../types';
 
 export function ForgotPasswordPage() {
+  const { t } = useLanguage();
   const [identifier, setIdentifier] = useState('');
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
@@ -21,9 +23,9 @@ export function ForgotPasswordPage() {
       setMessage(res.message);
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.data) {
-        setError((err.response.data as ApiErrorPayload).message || 'Could not process request.');
+        setError((err.response.data as ApiErrorPayload).message || t('auth.forgot.errorFallback'));
       } else {
-        setError('Network error. Please try again.');
+        setError(t('auth.forgot.errorFallback'));
       }
     } finally {
       setLoading(false);
@@ -31,7 +33,7 @@ export function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout title="Reset Password" subtitle="We'll send a reset link to your registered email">
+    <AuthLayout title={t('auth.forgot.title')} subtitle={t('auth.forgot.subtitle')}>
       <form onSubmit={handleSubmit} className="space-y-4">
         {message && (
           <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800">
@@ -48,7 +50,7 @@ export function ForgotPasswordPage() {
           required
           value={identifier}
           onChange={(e) => setIdentifier(e.target.value)}
-          placeholder="Email or username"
+          placeholder={t('auth.login.emailOrUsername')}
           className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-emerald-500 focus:outline-none"
         />
         <button
@@ -56,12 +58,12 @@ export function ForgotPasswordPage() {
           disabled={loading}
           className="w-full rounded-2xl bg-emerald-600 text-white font-semibold py-3.5 text-sm hover:bg-emerald-700 transition"
         >
-          {loading ? 'Sending...' : 'Send Reset Link'}
+          {loading ? t('auth.forgot.submitting') : t('auth.forgot.submit')}
         </button>
       </form>
       <p className="mt-5 text-center text-sm text-slate-600">
         <Link to="/login" className="font-semibold text-emerald-700 hover:underline">
-          Back to Sign In
+          {t('auth.forgot.backToLogin')}
         </Link>
       </p>
     </AuthLayout>

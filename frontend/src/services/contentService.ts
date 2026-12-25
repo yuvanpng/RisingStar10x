@@ -8,6 +8,20 @@ import type {
   PublicationStatus
 } from '../types';
 
+export interface CreateCategoryPayload extends UpdateCategoryPayload {
+  slug?: string;
+  moduleType: 'STATIC' | 'MASTERY';
+}
+
+export interface UpdateCategoryPayload {
+  name: string;
+  description: string;
+  thumbnailUrl: string;
+  accentColor: string;
+  displayOrder: number;
+  locked: boolean;
+}
+
 export interface UpsertContentPayload {
   categoryId: string;
   title: string;
@@ -39,6 +53,25 @@ export const contentService = {
   async getAdminCategories(): Promise<CategoryEntity[]> {
     const { data } = await apiClient.get<CategoryEntity[]>('/admin/content/categories');
     return data;
+  },
+
+  async createCategory(payload: CreateCategoryPayload): Promise<CategoryEntity> {
+    const { data } = await apiClient.post<CategoryEntity>('/admin/content/categories', payload);
+    return data;
+  },
+
+  async updateCategory(categoryId: string, payload: UpdateCategoryPayload): Promise<CategoryEntity> {
+    const { data } = await apiClient.put<CategoryEntity>(`/admin/content/categories/${categoryId}`, payload);
+    return data;
+  },
+
+  async setCategoryLock(categoryId: string, locked: boolean): Promise<CategoryEntity> {
+    const { data } = await apiClient.patch<CategoryEntity>(`/admin/content/categories/${categoryId}/lock`, { locked });
+    return data;
+  },
+
+  async deleteCategory(categoryId: string): Promise<void> {
+    await apiClient.delete(`/admin/content/categories/${categoryId}`);
   },
 
   async getAdminContent(categoryId?: string, status?: PublicationStatus, page = 0, size = 30): Promise<PageResponse<ContentItemDetail>> {

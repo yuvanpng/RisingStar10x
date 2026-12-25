@@ -17,7 +17,8 @@ public final class DashboardDtos {
             String moduleType,
             String thumbnailUrl,
             String accentColor,
-            int displayOrder
+            int displayOrder,
+            boolean locked
     ) {}
 
     public record TodayActivityItem(

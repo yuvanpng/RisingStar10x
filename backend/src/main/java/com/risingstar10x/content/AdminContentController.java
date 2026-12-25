@@ -31,6 +31,42 @@ public class AdminContentController {
         return ResponseEntity.ok(contentService.getAllCategoryEntities());
     }
 
+    @PostMapping("/categories")
+    public ResponseEntity<Category> createCategory(
+            @AuthenticationPrincipal AuthenticatedUser admin,
+            @Valid @RequestBody CreateCategoryRequest request
+    ) {
+        return ResponseEntity.status(HttpStatus.CREATED)
+                .body(contentService.createCategory(admin.userId(), request));
+    }
+
+    @PutMapping("/categories/{categoryId}")
+    public ResponseEntity<Category> updateCategory(
+            @AuthenticationPrincipal AuthenticatedUser admin,
+            @PathVariable UUID categoryId,
+            @Valid @RequestBody UpdateCategoryRequest request
+    ) {
+        return ResponseEntity.ok(contentService.updateCategory(admin.userId(), categoryId, request));
+    }
+
+    @PatchMapping("/categories/{categoryId}/lock")
+    public ResponseEntity<Category> setCategoryLock(
+            @AuthenticationPrincipal AuthenticatedUser admin,
+            @PathVariable UUID categoryId,
+            @RequestBody CategoryLockRequest request
+    ) {
+        return ResponseEntity.ok(contentService.setCategoryLocked(admin.userId(), categoryId, request.locked()));
+    }
+
+    @DeleteMapping("/categories/{categoryId}")
+    public ResponseEntity<Void> deleteCategory(
+            @AuthenticationPrincipal AuthenticatedUser admin,
+            @PathVariable UUID categoryId
+    ) {
+        contentService.deleteCategory(admin.userId(), categoryId);
+        return ResponseEntity.noContent().build();
+    }
+
     @GetMapping
     public ResponseEntity<PageResponse<ContentItemDetailDto>> listContent(
             @RequestParam(required = false) UUID categoryId,

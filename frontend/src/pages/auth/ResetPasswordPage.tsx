@@ -2,10 +2,12 @@ import React, { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { AuthLayout } from '../../layouts/AuthLayout';
 import { authService } from '../../services/authService';
+import { useLanguage } from '../../context/LanguageContext';
 import axios from 'axios';
 import type { ApiErrorPayload } from '../../types';
 
 export function ResetPasswordPage() {
+  const { t } = useLanguage();
   const [params] = useSearchParams();
   const token = params.get('token') || '';
   const [newPassword, setNewPassword] = useState('');
@@ -18,11 +20,11 @@ export function ResetPasswordPage() {
     e.preventDefault();
     setError('');
     if (!token) {
-      setError('Invalid or missing reset token. Please request a new password reset link.');
+      setError(t('auth.reset.missingToken'));
       return;
     }
     if (newPassword !== confirmPassword) {
-      setError('Passwords do not match.');
+      setError(t('auth.reset.mismatch'));
       return;
     }
     setLoading(true);
@@ -31,9 +33,9 @@ export function ResetPasswordPage() {
       setMessage(res.message);
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.data) {
-        setError((err.response.data as ApiErrorPayload).message || 'Reset failed.');
+        setError((err.response.data as ApiErrorPayload).message || t('auth.reset.errorFallback'));
       } else {
-        setError('Reset failed.');
+        setError(t('auth.reset.errorFallback'));
       }
     } finally {
       setLoading(false);
@@ -41,7 +43,7 @@ export function ResetPasswordPage() {
   };
 
   return (
-    <AuthLayout title="Set New Password" subtitle="Choose a strong password for your account">
+    <AuthLayout title={t('auth.reset.title')} subtitle={t('auth.reset.subtitle')}>
       {message ? (
         <div className="space-y-4 text-center">
           <div className="rounded-2xl bg-emerald-50 border border-emerald-200 px-4 py-3 text-sm text-emerald-800">
@@ -51,17 +53,17 @@ export function ResetPasswordPage() {
             to="/login"
             className="inline-flex w-full items-center justify-center rounded-2xl bg-emerald-600 text-white font-semibold py-3.5 text-sm"
           >
-            Sign In
+            {t('auth.login.signIn')}
           </Link>
         </div>
       ) : (
         <form onSubmit={handleSubmit} className="space-y-4">
           {!token && (
             <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-sm text-amber-800">
-              Reset token is missing from the link. Please request a new password reset from{' '}
+              {t('auth.reset.missingToken')}{' '}
               <Link to="/forgot-password" className="font-semibold underline">
-                Forgot Password
-              </Link>.
+                {t('auth.reset.requestNewLink')}
+              </Link>
             </div>
           )}
           {error && (
@@ -74,7 +76,7 @@ export function ResetPasswordPage() {
             required
             value={newPassword}
             onChange={(e) => setNewPassword(e.target.value)}
-            placeholder="New password"
+            placeholder={t('auth.reset.newPassword')}
             className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-emerald-500 focus:outline-none"
           />
           <input
@@ -82,7 +84,7 @@ export function ResetPasswordPage() {
             required
             value={confirmPassword}
             onChange={(e) => setConfirmPassword(e.target.value)}
-            placeholder="Confirm new password"
+            placeholder={t('auth.reset.confirmPassword')}
             className="w-full rounded-2xl border border-slate-200 bg-slate-50 px-4 py-3 text-sm focus:border-emerald-500 focus:outline-none"
           />
           <button
@@ -90,7 +92,7 @@ export function ResetPasswordPage() {
             disabled={loading || !token}
             className="w-full rounded-2xl bg-emerald-600 text-white font-semibold py-3.5 text-sm hover:bg-emerald-700 disabled:opacity-50 transition"
           >
-            {loading ? 'Updating...' : 'Update Password'}
+            {loading ? t('auth.reset.submitting') : t('auth.reset.submit')}
           </button>
         </form>
       )}

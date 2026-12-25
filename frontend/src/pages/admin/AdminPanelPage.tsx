@@ -3,8 +3,10 @@ import { motion } from 'framer-motion';
 import { Check, Eye, LogOut, Search, Shield, Trash2, UserCheck, UserX, X } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { useAuth } from '../../context/AuthContext';
+import { useLanguage } from '../../context/LanguageContext';
 import { adminService } from '../../services/adminService';
 import { StatusBadge } from '../../components/common/StatusBadge';
+import { LanguageSwitcher } from '../../components/common/LanguageSwitcher';
 import { AdminUserProgressModal } from './AdminUserProgressModal';
 import { AdminYogaSection } from './AdminYogaSection';
 import { AdminAuditSection } from './AdminAuditSection';
@@ -24,6 +26,7 @@ import type {
 
 export function AdminPanelPage() {
   const { logout } = useAuth();
+  const { t, locale } = useLanguage();
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [requests, setRequests] = useState<ReactivationRequest[]>([]);
   const [requestStatusFilter, setRequestStatusFilter] = useState<ReactivationStatus | ''>('PENDING');
@@ -189,24 +192,25 @@ export function AdminPanelPage() {
   return (
     <div className="min-h-screen bg-[#F7F8F5] pb-20">
       <header className="sticky top-0 z-30 bg-[#F7F8F5]/90 backdrop-blur-md px-4 py-4">
-        <div className="mx-auto max-w-4xl flex items-center justify-between">
-          <div className="flex items-center gap-2.5">
-            <div className="h-9 w-9 rounded-full bg-[#111315] text-lime-300 flex items-center justify-center">
+        <div className="mx-auto max-w-4xl flex items-center justify-between gap-2">
+          <div className="flex items-center gap-2.5 min-w-0">
+            <div className="h-9 w-9 rounded-full bg-[#111315] text-lime-300 flex items-center justify-center shrink-0">
               <Shield className="w-4 h-4" />
             </div>
-            <span className="font-display font-bold text-[#111315] tracking-tight">Admin Console</span>
+            <span className="font-display font-bold text-[#111315] tracking-tight truncate">{t('admin.title')}</span>
           </div>
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 shrink-0">
+            <LanguageSwitcher />
             <Link
               to="/membership"
               className="rounded-full bg-white border border-slate-200 px-3.5 py-2 text-xs font-semibold text-[#111315]"
             >
-              Member View
+              {t('admin.memberView')}
             </Link>
             <button
               onClick={logout}
               className="p-2 rounded-full bg-white border border-slate-200 text-slate-600 hover:bg-slate-100 transition"
-              aria-label="Sign out"
+              aria-label={t('common.signOut')}
             >
               <LogOut className="w-4 h-4" />
             </button>
@@ -235,10 +239,10 @@ export function AdminPanelPage() {
         {overview && (
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
             {[
-              { label: 'Total Users', val: overview.totalUsers, bg: 'bg-white' },
-              { label: 'Active', val: overview.activeUsers, bg: 'bg-[#E9F5D0]' },
-              { label: 'Pending Queue', val: overview.pendingRequests, bg: 'bg-amber-50' },
-              { label: 'Completions', val: overview.totalLearningCompletions, bg: 'bg-white' }
+              { label: t('admin.kpi.totalUsers'), val: overview.totalUsers, bg: 'bg-white' },
+              { label: t('admin.kpi.activeMembers'), val: overview.activeUsers, bg: 'bg-[#E9F5D0]' },
+              { label: t('admin.kpi.pendingRequests'), val: overview.pendingRequests, bg: 'bg-amber-50' },
+              { label: t('admin.kpi.completions'), val: overview.totalLearningCompletions, bg: 'bg-white' }
             ].map((stat, idx) => (
               <motion.div
                 key={stat.label}
@@ -256,14 +260,14 @@ export function AdminPanelPage() {
 
         <div className="flex rounded-full bg-[#EAECE6] p-1 overflow-x-auto">
           {[
-            { id: 'requests', label: `Approvals (${overview?.pendingRequests ?? requests.length})` },
-            { id: 'users', label: `Users (${usersTotalElements || users.length})` },
-            { id: 'habits', label: 'Habits' },
-            { id: 'coaches', label: 'Coaches & APs' },
-            { id: 'content', label: 'Content' },
-            { id: 'yoga', label: 'Yoga' },
-            { id: 'feedback', label: 'Feedback' },
-            { id: 'audit', label: 'Audit' }
+            { id: 'requests', label: t('admin.tab.approvals', { count: overview?.pendingRequests ?? requests.length }) },
+            { id: 'users', label: t('admin.tab.usersCount', { count: usersTotalElements || users.length }) },
+            { id: 'habits', label: t('admin.tab.habits') },
+            { id: 'coaches', label: t('admin.tab.coaches') },
+            { id: 'content', label: t('admin.tab.content') },
+            { id: 'yoga', label: t('admin.tab.yoga') },
+            { id: 'feedback', label: t('admin.tab.feedback') },
+            { id: 'audit', label: t('admin.tab.audit') }
           ].map((item) => (
             <button
               key={item.id}
@@ -282,10 +286,10 @@ export function AdminPanelPage() {
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex rounded-full bg-[#EAECE6] p-1">
                 {[
-                  { value: 'PENDING', label: 'Pending' },
-                  { value: 'APPROVED', label: 'Approved' },
-                  { value: 'REJECTED', label: 'Rejected' },
-                  { value: '', label: 'All' }
+                  { value: 'PENDING', label: t('status.PENDING') },
+                  { value: 'APPROVED', label: t('status.APPROVED') },
+                  { value: 'REJECTED', label: t('status.REJECTED') },
+                  { value: '', label: t('common.all') }
                 ].map((opt) => (
                   <button
                     key={opt.label}
@@ -308,7 +312,7 @@ export function AdminPanelPage() {
 
             {requests.length === 0 ? (
               <div className="wellness-card p-8 text-center text-sm text-slate-500">
-                No {requestStatusFilter ? requestStatusFilter.toLowerCase() : ''} activation or reactivation requests.
+                {t('admin.users.noRequests')}
               </div>
             ) : (
               requests.map((req) => {
@@ -325,7 +329,7 @@ export function AdminPanelPage() {
                         <div className="flex items-center gap-2 flex-wrap">
                           <span className="font-bold text-[#111315] text-sm">{req.userFullName}</span>
                           <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900">
-                            {req.requestType === 'INITIAL_ACTIVATION' ? 'New Signup' : 'Reactivation'}
+                            {req.requestType === 'INITIAL_ACTIVATION' ? t('admin.users.newSignup') : t('admin.requests.reactivation')}
                           </span>
                           {req.status !== 'PENDING' && (
                             <span
@@ -335,21 +339,21 @@ export function AdminPanelPage() {
                                   : 'bg-rose-100 text-rose-800'
                               }`}
                             >
-                              {req.status}
+                              {t(`status.${req.status}`)}
                             </span>
                           )}
                         </div>
                         <p className="text-xs text-slate-500 mt-0.5">
-                          {req.userEmail} • Requested {new Date(req.createdAt).toLocaleDateString('en-IN')}
+                          {req.userEmail} • {t('admin.requests.requested', { date: new Date(req.createdAt).toLocaleDateString(locale) })}
                         </p>
                         {req.userNote && (
                           <p className="text-xs text-slate-700 mt-2 bg-[#F2F4EE] rounded-2xl p-3">{req.userNote}</p>
                         )}
                         {req.status !== 'PENDING' && (req.adminNote || req.reviewedAt) && (
                           <p className="text-xs text-slate-600 mt-2">
-                            {req.adminNote ? `Admin note: ${req.adminNote}` : ''}
+                            {req.adminNote ? t('membership.adminNote', { note: req.adminNote }) : ''}
                             {req.adminNote && req.reviewedAt ? ' • ' : ''}
-                            {req.reviewedAt ? `Reviewed ${new Date(req.reviewedAt).toLocaleString('en-IN')}` : ''}
+                            {req.reviewedAt ? t('admin.requests.reviewed', { date: new Date(req.reviewedAt).toLocaleString(locale) }) : ''}
                           </p>
                         )}
                       </div>
@@ -358,7 +362,7 @@ export function AdminPanelPage() {
                     {req.status === 'PENDING' && (
                       <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1 border-t border-slate-100">
                         <div className="flex items-center gap-2 flex-1">
-                          <label className="text-[11px] font-semibold text-slate-500 shrink-0">Days</label>
+                          <label className="text-[11px] font-semibold text-slate-500 shrink-0">{t('admin.users.daysLabel')}</label>
                           <input
                             type="number"
                             min={1}
@@ -369,15 +373,15 @@ export function AdminPanelPage() {
                                 days: Math.min(30, Math.max(1, Number(e.target.value) || 1))
                               })
                             }
-                            aria-label="Approval duration in days"
+                            aria-label={t('admin.users.daysLabel')}
                             className="wellness-input w-20 py-2 text-xs"
                           />
                           <input
                             type="text"
                             value={draft.note}
                             onChange={(e) => updateReviewDraft(req.id, { note: e.target.value })}
-                            placeholder="Admin note (optional)"
-                            aria-label="Admin note"
+                            placeholder={t('admin.requests.adminNotePlaceholder')}
+                            aria-label={t('admin.requests.adminNotePlaceholder')}
                             className="wellness-input flex-1 py-2 text-xs"
                           />
                         </div>
@@ -387,14 +391,14 @@ export function AdminPanelPage() {
                             onClick={() => handleReview(req.id, 'APPROVED')}
                             className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 wellness-btn-primary px-4 py-2 text-xs"
                           >
-                            <Check className="w-4 h-4" /> Approve {draft.days}d
+                            <Check className="w-4 h-4" /> {t('admin.users.approveDays', { days: draft.days })}
                           </button>
                           <button
                             disabled={busyId === req.id}
                             onClick={() => handleReview(req.id, 'REJECTED')}
                             className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-4 py-2 text-xs font-semibold transition"
                           >
-                            <X className="w-4 h-4" /> Reject
+                            <X className="w-4 h-4" /> {t('admin.requests.reject')}
                           </button>
                         </div>
                       </div>
@@ -412,10 +416,10 @@ export function AdminPanelPage() {
                   onClick={() => setRequestsPage((p) => Math.max(0, p - 1))}
                   className="rounded-full bg-white border border-slate-200 px-4 py-2 text-xs font-semibold disabled:opacity-50"
                 >
-                  Previous
+                  {t('common.previous')}
                 </button>
                 <span className="text-xs text-slate-500">
-                  Page {requestsPage + 1} of {requestsTotalPages}
+                  {t('common.pageOf', { page: requestsPage + 1, total: requestsTotalPages })}
                 </span>
                 <button
                   type="button"
@@ -423,7 +427,7 @@ export function AdminPanelPage() {
                   onClick={() => setRequestsPage((p) => p + 1)}
                   className="rounded-full bg-white border border-slate-200 px-4 py-2 text-xs font-semibold disabled:opacity-50"
                 >
-                  Next
+                  {t('common.next')}
                 </button>
               </div>
             )}
@@ -441,7 +445,7 @@ export function AdminPanelPage() {
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
                     onKeyDown={(e) => e.key === 'Enter' && handleUserSearch()}
-                    placeholder="Search by name, email, or mobile"
+                    placeholder={t('admin.users.searchPlaceholder')}
                     className="wellness-input bg-white pl-11 border border-slate-200"
                   />
                 </div>
@@ -450,7 +454,7 @@ export function AdminPanelPage() {
                   onClick={handleUserSearch}
                   className="wellness-btn-primary px-4 py-2 text-xs shrink-0"
                 >
-                  Search
+                  {t('common.search')}
                 </button>
               </div>
               <select
@@ -461,14 +465,14 @@ export function AdminPanelPage() {
                 }}
                 className="wellness-input bg-white border border-slate-200 sm:w-48"
               >
-                <option value="">All Statuses</option>
-                <option value="ACTIVE">Active</option>
-                <option value="PENDING_VERIFICATION">Pending Verification</option>
-                <option value="PENDING_APPROVAL">Pending Approval</option>
-                <option value="EXPIRED">Expired</option>
-                <option value="REACTIVATION_PENDING">Reactivation Pending</option>
-                <option value="REJECTED">Rejected</option>
-                <option value="DEACTIVATED">Deactivated</option>
+                <option value="">{t('admin.users.allStatuses')}</option>
+                <option value="ACTIVE">{t('status.ACTIVE')}</option>
+                <option value="PENDING_VERIFICATION">{t('status.PENDING_VERIFICATION')}</option>
+                <option value="PENDING_APPROVAL">{t('status.PENDING_APPROVAL')}</option>
+                <option value="EXPIRED">{t('status.EXPIRED')}</option>
+                <option value="REACTIVATION_PENDING">{t('status.REACTIVATION_PENDING')}</option>
+                <option value="REJECTED">{t('status.REJECTED')}</option>
+                <option value="DEACTIVATED">{t('status.DEACTIVATED')}</option>
               </select>
             </div>
 
@@ -487,9 +491,9 @@ export function AdminPanelPage() {
                   </p>
                   {(u.coachName || u.apName) && (
                     <p className="text-xs text-emerald-700 font-medium mt-0.5">
-                      {u.coachName ? `Coach: ${u.coachName}` : ''}
+                      {u.coachName ? `${t('membership.coach')}: ${u.coachName}` : ''}
                       {u.coachName && u.apName ? ' • ' : ''}
-                      {u.apName ? `AP: ${u.apName}` : ''}
+                      {u.apName ? `${t('membership.ap')}: ${u.apName}` : ''}
                     </p>
                   )}
                 </div>
@@ -498,7 +502,7 @@ export function AdminPanelPage() {
                     onClick={() => setSelectedUserId(u.id)}
                     className="inline-flex items-center gap-1 rounded-full bg-[#F2F4EE] hover:bg-lime-100 px-3.5 py-2 text-xs font-semibold text-[#111315] transition"
                   >
-                    <Eye className="w-3.5 h-3.5" /> Details
+                    <Eye className="w-3.5 h-3.5" /> {t('admin.users.details')}
                   </button>
                   {!u.roles.includes('ROLE_ADMIN') && (
                     <>
@@ -513,11 +517,11 @@ export function AdminPanelPage() {
                       >
                         {u.accountStatus === 'DEACTIVATED' ? (
                           <>
-                            <UserCheck className="w-4 h-4" /> Activate 30d
+                            <UserCheck className="w-4 h-4" /> {t('admin.users.activate')}
                           </>
                         ) : (
                           <>
-                            <UserX className="w-4 h-4" /> Deactivate
+                            <UserX className="w-4 h-4" /> {t('admin.users.deactivate')}
                           </>
                         )}
                       </button>
@@ -526,7 +530,7 @@ export function AdminPanelPage() {
                         onClick={() => handleDeleteUser(u)}
                         className="inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-3.5 py-2 text-xs font-semibold transition disabled:opacity-50"
                       >
-                        <Trash2 className="w-3.5 h-3.5" /> Delete
+                        <Trash2 className="w-3.5 h-3.5" /> {t('admin.users.deleteUser')}
                       </button>
                     </>
                   )}
@@ -542,10 +546,10 @@ export function AdminPanelPage() {
                   onClick={() => setUsersPage((p) => Math.max(0, p - 1))}
                   className="rounded-full bg-white border border-slate-200 px-4 py-2 text-xs font-semibold disabled:opacity-50"
                 >
-                  Previous
+                  {t('common.previous')}
                 </button>
                 <span className="text-xs text-slate-500">
-                  Page {usersPage + 1} of {usersTotalPages}
+                  {t('common.pageOf', { page: usersPage + 1, total: usersTotalPages })}
                 </span>
                 <button
                   type="button"
@@ -553,7 +557,7 @@ export function AdminPanelPage() {
                   onClick={() => setUsersPage((p) => p + 1)}
                   className="rounded-full bg-white border border-slate-200 px-4 py-2 text-xs font-semibold disabled:opacity-50"
                 >
-                  Next
+                  {t('common.next')}
                 </button>
               </div>
             )}

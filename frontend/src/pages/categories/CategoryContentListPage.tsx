@@ -3,6 +3,8 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, BookOpen, ChevronRight, Play } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { contentService } from '../../services/contentService';
+import { useLanguage } from '../../context/LanguageContext';
+import { LanguageSwitcher } from '../../components/common/LanguageSwitcher';
 import { resolveMediaUrl } from '../../utils/mediaUrl';
 import type { ContentItemSummary } from '../../types';
 import axios from 'axios';
@@ -10,6 +12,7 @@ import axios from 'axios';
 export function CategoryContentListPage() {
   const { slug = '' } = useParams();
   const navigate = useNavigate();
+  const { t, tc } = useLanguage();
   const [items, setItems] = useState<ContentItemSummary[]>([]);
   const [page, setPage] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
@@ -20,7 +23,7 @@ export function CategoryContentListPage() {
     .split('-')
     .map((w) => w.charAt(0).toUpperCase() + w.slice(1))
     .join(' ');
-  const categoryName = items[0]?.categoryName || fallbackTitle;
+  const categoryName = tc(items[0]?.categoryName || fallbackTitle);
 
   useEffect(() => {
     if (slug === 'yoga') {
@@ -49,29 +52,36 @@ export function CategoryContentListPage() {
       })
       .catch((err) => {
         if (axios.isAxiosError(err) && err.response?.status === 403) {
+          if (err.response.data?.error === 'CATEGORY_LOCKED') {
+            setError(err.response.data?.message || t('categories.lockedError'));
+            return;
+          }
           navigate('/membership', { replace: true });
         } else {
-          setError('Unable to load content for this category.');
+          setError(t('categories.loadError'));
         }
       })
       .finally(() => setLoading(false));
-  }, [slug, page, navigate]);
+  }, [slug, page, navigate, t]);
 
   return (
     <div className="min-h-screen bg-[#F7F8F5] pb-24">
       <header className="sticky top-0 z-30 bg-[#F7F8F5]/90 backdrop-blur-md px-4 py-4">
-        <div className="mx-auto max-w-2xl flex items-center gap-3">
-          <Link
-            to="/dashboard"
-            className="h-10 w-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-[#111315] shadow-sm"
-            aria-label="Back to dashboard"
-          >
-            <ArrowLeft className="w-4 h-4" />
-          </Link>
-          <div>
-            <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">Wellness Library</p>
-            <h1 className="font-display text-xl font-extrabold text-[#111315] leading-tight">{categoryName}</h1>
+        <div className="mx-auto max-w-2xl flex items-center justify-between gap-3">
+          <div className="flex items-center gap-3 min-w-0">
+            <Link
+              to="/dashboard"
+              className="h-10 w-10 rounded-full bg-white border border-slate-200 flex items-center justify-center text-[#111315] shadow-sm shrink-0"
+              aria-label={t('common.backToDashboard')}
+            >
+              <ArrowLeft className="w-4 h-4" />
+            </Link>
+            <div className="min-w-0">
+              <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">{t('categories.wellnessLibrary')}</p>
+              <h1 className="font-display text-xl font-extrabold text-[#111315] leading-tight truncate">{categoryName}</h1>
+            </div>
           </div>
+          <LanguageSwitcher className="shrink-0" />
         </div>
       </header>
 
@@ -91,8 +101,8 @@ export function CategoryContentListPage() {
         {!loading && !error && items.length === 0 && (
           <div className="wellness-card p-8 text-center space-y-2">
             <BookOpen className="w-8 h-8 text-slate-400 mx-auto" />
-            <p className="font-display font-bold text-[#111315]">No published lessons yet</p>
-            <p className="text-xs text-slate-500">Check back soon for new educational guides in {categoryName}.</p>
+            <p className="font-display font-bold text-[#111315]">{t('categories.noContent')}</p>
+            <p className="text-xs text-slate-500">{t('categories.noContentDesc', { category: categoryName })}</p>
           </div>
         )}
 
@@ -111,22 +121,22 @@ export function CategoryContentListPage() {
               <div className="relative sm:w-44 aspect-[16/10] sm:aspect-auto bg-slate-100 shrink-0">
                 <img
                   src={resolveMediaUrl(item.thumbnailUrl)}
-                  alt={item.title}
+                  alt={tc(item.title)}
                   loading="lazy"
                   className="w-full h-full object-cover"
                 />
                 {item.mediaType === 'IMAGE_PLACEHOLDER' && (
                   <span className="absolute bottom-2 left-2 inline-flex items-center gap-1 rounded-full bg-black/70 backdrop-blur-sm text-white px-2.5 py-0.5 text-[10px] font-semibold">
-                    <Play className="w-2.5 h-2.5 fill-white" /> Video coming soon
+                    <Play className="w-2.5 h-2.5 fill-white" /> {t('categories.videoComingSoon')}
                   </span>
                 )}
               </div>
               <div className="p-4 flex-1 flex items-center justify-between gap-3">
                 <div className="min-w-0">
                   <h2 className="font-display font-bold text-base text-[#111315] leading-snug">
-                    {item.title}
+                    {tc(item.title)}
                   </h2>
-                  <p className="mt-1 text-xs text-slate-500 line-clamp-2">{item.shortDescription}</p>
+                  <p className="mt-1 text-xs text-slate-500 line-clamp-2">{tc(item.shortDescription)}</p>
                 </div>
                 <span className="h-9 w-9 rounded-full bg-[#F2F4EE] flex items-center justify-center text-[#111315] shrink-0">
                   <ChevronRight className="w-4 h-4" />
@@ -143,10 +153,10 @@ export function CategoryContentListPage() {
               onClick={() => setPage((p) => Math.max(0, p - 1))}
               className="rounded-full bg-white border border-slate-200 px-4 py-2 text-xs font-semibold disabled:opacity-50"
             >
-              Previous
+              {t('common.previous')}
             </button>
             <span className="text-xs text-slate-500">
-              Page {page + 1} of {totalPages}
+              {t('common.pageOf', { page: page + 1, total: totalPages })}
             </span>
             <button
               type="button"
@@ -154,7 +164,7 @@ export function CategoryContentListPage() {
               onClick={() => setPage((p) => p + 1)}
               className="rounded-full bg-white border border-slate-200 px-4 py-2 text-xs font-semibold disabled:opacity-50"
             >
-              Next
+              {t('common.next')}
             </button>
           </div>
         )}

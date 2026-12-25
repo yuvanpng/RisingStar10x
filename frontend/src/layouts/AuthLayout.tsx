@@ -1,6 +1,8 @@
 import React from 'react';
 import { motion } from 'framer-motion';
 import { Flame } from 'lucide-react';
+import { LanguageSwitcher } from '../components/common/LanguageSwitcher';
+import { useLanguage } from '../context/LanguageContext';
 
 interface AuthLayoutProps {
   title: string;
@@ -9,8 +11,13 @@ interface AuthLayoutProps {
 }
 
 export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
+  const { t } = useLanguage();
+
   return (
-    <div className="min-h-screen bg-gradient-to-b from-[#EDF4DC] via-[#F7F8F5] to-[#F7F8F5] flex flex-col justify-center gap-5 px-4 py-8 sm:px-6">
+    <div className="min-h-screen bg-gradient-to-b from-[#EDF4DC] via-[#F7F8F5] to-[#F7F8F5] flex flex-col justify-center gap-5 px-4 py-8 sm:px-6 relative">
+      <div className="fixed top-4 right-4 z-40">
+        <LanguageSwitcher />
+      </div>
       <div className="mx-auto w-full max-w-md text-center">
         {/* Glowing wellness orb inspired by Health Timeline */}
         <motion.div
@@ -62,7 +69,7 @@ export function AuthLayout({ title, subtitle, children }: AuthLayoutProps) {
       </motion.div>
 
       <p className="text-center text-xs text-slate-400">
-        RisingStar10x Wellness &amp; Personal Mastery
+        {t('brand.tagline')}
       </p>
     </div>
   );

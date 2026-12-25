@@ -1,5 +1,6 @@
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { LanguageProvider } from './context/LanguageContext';
 import { ProtectedRoute } from './routes/ProtectedRoute';
 import { LoginPage } from './pages/auth/LoginPage';
 import { SignupPage } from './pages/auth/SignupPage';
@@ -35,33 +36,35 @@ function HomeRedirect() {
 
 export function App() {
   return (
-    <AuthProvider>
-      <BrowserRouter>
-        <Routes>
-          <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
-          <Route path="/signup" element={<GuestOnly><SignupPage /></GuestOnly>} />
-          <Route path="/verify-email" element={<VerifyEmailPage />} />
-          <Route path="/forgot-password" element={<GuestOnly><ForgotPasswordPage /></GuestOnly>} />
-          <Route path="/reset-password" element={<ResetPasswordPage />} />
+    <LanguageProvider>
+      <AuthProvider>
+        <BrowserRouter>
+          <Routes>
+            <Route path="/login" element={<GuestOnly><LoginPage /></GuestOnly>} />
+            <Route path="/signup" element={<GuestOnly><SignupPage /></GuestOnly>} />
+            <Route path="/verify-email" element={<VerifyEmailPage />} />
+            <Route path="/forgot-password" element={<GuestOnly><ForgotPasswordPage /></GuestOnly>} />
+            <Route path="/reset-password" element={<ResetPasswordPage />} />
 
-          <Route element={<ProtectedRoute />}>
-            <Route path="/dashboard" element={<UserDashboardPage />} />
-            <Route path="/membership" element={<MembershipStatusPage />} />
-            <Route path="/categories/:slug" element={<CategoryContentListPage />} />
-            <Route path="/categories/:slug/:contentId" element={<ContentDetailPage />} />
-            <Route path="/yoga" element={<YogaPage />} />
-            <Route path="/mastery/:slug" element={<MasteryCoursePage />} />
-            <Route path="/mastery/:slug/sessions/:sessionId" element={<MasterySessionPage />} />
-          </Route>
+            <Route element={<ProtectedRoute />}>
+              <Route path="/dashboard" element={<UserDashboardPage />} />
+              <Route path="/membership" element={<MembershipStatusPage />} />
+              <Route path="/categories/:slug" element={<CategoryContentListPage />} />
+              <Route path="/categories/:slug/:contentId" element={<ContentDetailPage />} />
+              <Route path="/yoga" element={<YogaPage />} />
+              <Route path="/mastery/:slug" element={<MasteryCoursePage />} />
+              <Route path="/mastery/:slug/sessions/:sessionId" element={<MasterySessionPage />} />
+            </Route>
 
-          <Route element={<ProtectedRoute requireAdmin />}>
-            <Route path="/admin" element={<AdminPanelPage />} />
-          </Route>
+            <Route element={<ProtectedRoute requireAdmin />}>
+              <Route path="/admin" element={<AdminPanelPage />} />
+            </Route>
 
-          <Route path="*" element={<HomeRedirect />} />
-        </Routes>
-      </BrowserRouter>
-    </AuthProvider>
+            <Route path="*" element={<HomeRedirect />} />
+          </Routes>
+        </BrowserRouter>
+      </AuthProvider>
+    </LanguageProvider>
   );
 }
 

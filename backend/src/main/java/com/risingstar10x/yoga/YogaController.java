@@ -9,6 +9,8 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 
+import java.util.List;
+
 import static com.risingstar10x.yoga.YogaDtos.*;
 
 @RestController
@@ -24,6 +26,13 @@ public class YogaController {
     @GetMapping("/today")
     public ResponseEntity<YogaTodayResponse> getToday(@AuthenticationPrincipal AuthenticatedUser principal) {
         return ResponseEntity.ok(yogaService.getTodayAndPending(principal.userId()));
+    }
+
+    @GetMapping("/schedules")
+    public ResponseEntity<List<YogaWeekdayTitleDto>> getScheduleTitles(
+            @AuthenticationPrincipal AuthenticatedUser principal
+    ) {
+        return ResponseEntity.ok(yogaService.getScheduleTitlesForMember(principal.userId()));
     }
 
     @PostMapping("/logs")

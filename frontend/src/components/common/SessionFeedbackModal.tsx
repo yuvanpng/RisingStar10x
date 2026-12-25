@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { MessageSquareHeart, Star, X } from 'lucide-react';
 import { feedbackService } from '../../services/feedbackService';
+import { useLanguage } from '../../context/LanguageContext';
 import type { SessionFeedbackType } from '../../types';
 
 interface SessionFeedbackModalProps {
@@ -19,6 +20,7 @@ export function SessionFeedbackModal({
   onSubmitted,
   onClose
 }: SessionFeedbackModalProps) {
+  const { t } = useLanguage();
   const [rating, setRating] = useState<number>(5);
   const [hoveredRating, setHoveredRating] = useState<number>(0);
   const [feedbackText, setFeedbackText] = useState('');
@@ -30,7 +32,7 @@ export function SessionFeedbackModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     if (rating < 1 || rating > 5) {
-      setError('Please select a rating between 1 and 5 stars.');
+      setError(t('feedback.ratingRequired'));
       return;
     }
     setSubmitting(true);
@@ -45,7 +47,7 @@ export function SessionFeedbackModal({
       });
       onSubmitted();
     } catch {
-      setError('Unable to submit feedback right now. Please try again.');
+      setError(t('feedback.error'));
     } finally {
       setSubmitting(false);
     }
@@ -65,17 +67,17 @@ export function SessionFeedbackModal({
             </div>
             <div>
               <p className="text-[11px] font-bold uppercase tracking-wider text-slate-400">
-                {sessionType === 'YOGA' ? 'Yoga Session Feedback' : 'Mastery Session Feedback'}
+                {sessionType === 'YOGA' ? t('feedback.yogaSubtitle') : t('feedback.masterySubtitle')}
               </p>
               <h2 className="font-display text-lg font-extrabold text-[#111315] leading-snug">
-                How was your session?
+                {t('feedback.howWasSession')}
               </h2>
             </div>
           </div>
           <button
             type="button"
             onClick={onClose}
-            aria-label="Skip feedback"
+            aria-label={t('feedback.skip')}
             className="h-8 w-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 transition"
           >
             <X className="w-4 h-4" />
@@ -88,7 +90,7 @@ export function SessionFeedbackModal({
 
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="space-y-1.5">
-            <label className="text-xs font-bold text-[#111315]">Your Rating</label>
+            <label className="text-xs font-bold text-[#111315]">{t('feedback.ratingLabel')}</label>
             <div className="flex items-center gap-2">
               {[1, 2, 3, 4, 5].map((star) => (
                 <button
@@ -97,7 +99,7 @@ export function SessionFeedbackModal({
                   onClick={() => setRating(star)}
                   onMouseEnter={() => setHoveredRating(star)}
                   onMouseLeave={() => setHoveredRating(0)}
-                  aria-label={`Rate ${star} out of 5`}
+                  aria-label={`${star} / 5`}
                   className="p-1.5 rounded-full hover:bg-amber-50 transition cursor-pointer"
                 >
                   <Star
@@ -115,7 +117,7 @@ export function SessionFeedbackModal({
 
           <div className="space-y-1.5">
             <label htmlFor="session-feedback-text" className="text-xs font-bold text-[#111315]">
-              Feedback (Optional)
+              {t('feedback.commentLabel')}
             </label>
             <textarea
               id="session-feedback-text"
@@ -123,7 +125,7 @@ export function SessionFeedbackModal({
               maxLength={2000}
               value={feedbackText}
               onChange={(e) => setFeedbackText(e.target.value)}
-              placeholder="Share what you enjoyed or how you feel after this session..."
+              placeholder={t('feedback.commentPlaceholder')}
               className="w-full rounded-2xl bg-[#F7F8F5] border border-slate-200 px-3.5 py-2.5 text-sm text-[#111315] placeholder:text-slate-400 focus:outline-none focus:ring-2 focus:ring-lime-400"
             />
           </div>
@@ -138,14 +140,14 @@ export function SessionFeedbackModal({
               onClick={onClose}
               className="flex-1 rounded-full bg-slate-100 hover:bg-slate-200 text-slate-700 py-3 text-xs font-bold transition"
             >
-              Skip
+              {t('feedback.skip')}
             </button>
             <button
               type="submit"
               disabled={submitting}
               className="flex-[2] wellness-btn-primary py-3 text-xs font-bold disabled:opacity-60"
             >
-              {submitting ? 'Submitting...' : 'Submit Feedback'}
+              {submitting ? t('feedback.submitting') : t('feedback.submit')}
             </button>
           </div>
         </form>

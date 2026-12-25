@@ -4,11 +4,13 @@ import { motion } from 'framer-motion';
 import { ArrowRight, AtSign, Award, Lock, Mail, User, UserCheck } from 'lucide-react';
 import { AuthLayout } from '../../layouts/AuthLayout';
 import { authService } from '../../services/authService';
+import { useLanguage } from '../../context/LanguageContext';
 import type { ApiErrorPayload, CoachApItem } from '../../types';
 import axios from 'axios';
 
 export function SignupPage() {
   const navigate = useNavigate();
+  const { t } = useLanguage();
   const [form, setForm] = useState({
     fullName: '',
     username: '',
@@ -34,10 +36,10 @@ export function SignupPage() {
         setAps(res.aps);
       })
       .catch(() => {
-        setError('Unable to load Coach and AP options. Please refresh.');
+        setError(t('auth.signup.optionsLoadError'));
       })
       .finally(() => setOptionsLoading(false));
-  }, []);
+  }, [t]);
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -45,22 +47,22 @@ export function SignupPage() {
     setFieldErrors({});
     const errors: Record<string, string> = {};
     if (form.username.trim().length < 3 || !/^[a-zA-Z0-9._-]+$/.test(form.username.trim())) {
-      errors.username = 'Username must be 3+ chars using letters, numbers, dots, underscores, or hyphens';
+      errors.username = t('auth.signup.usernameError');
     }
     if (!form.coachName) {
-      errors.coachName = 'Please select your Coach name';
+      errors.coachName = t('auth.signup.coachRequired');
     }
     if (!form.apName) {
-      errors.apName = 'Please select your AP name';
+      errors.apName = t('auth.signup.apRequired');
     }
     if (form.password.length < 8 || !/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[^A-Za-z0-9]).+$/.test(form.password)) {
-      errors.password = 'Password must be 8+ chars with uppercase, lowercase, number, and special character';
+      errors.password = t('auth.signup.passwordError');
     }
     if (form.password !== form.confirmPassword) {
-      errors.confirmPassword = 'Passwords do not match';
+      errors.confirmPassword = t('auth.signup.passwordMismatch');
     }
     if (!form.acceptTerms) {
-      errors.acceptTerms = 'You must accept the terms and conditions';
+      errors.acceptTerms = t('auth.signup.termsRequired');
     }
     if (Object.keys(errors).length > 0) {
       setFieldErrors(errors);
@@ -76,10 +78,10 @@ export function SignupPage() {
     } catch (err) {
       if (axios.isAxiosError(err) && err.response?.data) {
         const data = err.response.data as ApiErrorPayload;
-        setError(data.message || 'Registration failed.');
+        setError(data.message || t('auth.signup.errorFallback'));
         if (data.fieldErrors) setFieldErrors(data.fieldErrors);
       } else {
-        setError('Network error. Please try again.');
+        setError(t('auth.signup.errorFallback'));
       }
     } finally {
       setLoading(false);
@@ -87,7 +89,7 @@ export function SignupPage() {
   };
 
   return (
-    <AuthLayout title="Join RisingStar10x" subtitle="Create your preferred customer account">
+    <AuthLayout title={t('auth.signup.title')} subtitle={t('auth.signup.subtitle')}>
       <form onSubmit={handleSubmit} className="space-y-3.5">
         {error && (
           <div className="rounded-2xl bg-rose-50 border border-rose-200 px-4 py-3 text-sm text-rose-700">
@@ -96,7 +98,7 @@ export function SignupPage() {
         )}
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Full Name</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">{t('auth.signup.fullName')}</label>
           <div className="relative">
             <User className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -104,7 +106,7 @@ export function SignupPage() {
               required
               value={form.fullName}
               onChange={(e) => setForm({ ...form, fullName: e.target.value })}
-              placeholder="Aarav Sharma"
+              placeholder={t('auth.signup.fullNamePlaceholder')}
               className="w-full rounded-2xl border border-slate-200 bg-slate-50/60 pl-10 pr-4 py-2.5 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
             />
           </div>
@@ -112,7 +114,7 @@ export function SignupPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Username</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">{t('auth.signup.username')}</label>
           <div className="relative">
             <AtSign className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -120,7 +122,7 @@ export function SignupPage() {
               required
               value={form.username}
               onChange={(e) => setForm({ ...form, username: e.target.value })}
-              placeholder="aarav_10x"
+              placeholder={t('auth.signup.usernamePlaceholder')}
               className="w-full rounded-2xl border border-slate-200 bg-slate-50/60 pl-10 pr-4 py-2.5 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
             />
           </div>
@@ -128,7 +130,7 @@ export function SignupPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Email Address</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">{t('auth.signup.email')}</label>
           <div className="relative">
             <Mail className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -136,7 +138,7 @@ export function SignupPage() {
               required
               value={form.email}
               onChange={(e) => setForm({ ...form, email: e.target.value })}
-              placeholder="you@gmail.com"
+              placeholder={t('auth.signup.emailPlaceholder')}
               className="w-full rounded-2xl border border-slate-200 bg-slate-50/60 pl-10 pr-4 py-2.5 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
             />
           </div>
@@ -144,7 +146,7 @@ export function SignupPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Coach Name</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">{t('auth.signup.coach')}</label>
           <div className="relative">
             <UserCheck className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <select
@@ -156,10 +158,10 @@ export function SignupPage() {
             >
               <option value="">
                 {optionsLoading
-                  ? 'Loading coaches...'
+                  ? t('auth.signup.loadingCoaches')
                   : coaches.length === 0
-                    ? 'No coaches available — contact admin'
-                    : 'Select your Coach'}
+                    ? t('auth.signup.noCoaches')
+                    : t('auth.signup.selectCoach')}
               </option>
               {coaches.map((c) => (
                 <option key={c.id} value={c.name}>
@@ -172,7 +174,7 @@ export function SignupPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">AP Name</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">{t('auth.signup.ap')}</label>
           <div className="relative">
             <Award className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2 pointer-events-none" />
             <select
@@ -184,10 +186,10 @@ export function SignupPage() {
             >
               <option value="">
                 {optionsLoading
-                  ? 'Loading APs...'
+                  ? t('auth.signup.loadingAps')
                   : aps.length === 0
-                    ? 'No APs available — contact admin'
-                    : 'Select your AP'}
+                    ? t('auth.signup.noAps')
+                    : t('auth.signup.selectAp')}
               </option>
               {aps.map((a) => (
                 <option key={a.id} value={a.name}>
@@ -200,7 +202,7 @@ export function SignupPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Password</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">{t('auth.signup.password')}</label>
           <div className="relative">
             <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -208,7 +210,7 @@ export function SignupPage() {
               required
               value={form.password}
               onChange={(e) => setForm({ ...form, password: e.target.value })}
-              placeholder="Min 8 chars, upper, lower, digit, symbol"
+              placeholder={t('auth.signup.passwordPlaceholder')}
               className="w-full rounded-2xl border border-slate-200 bg-slate-50/60 pl-10 pr-4 py-2.5 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
             />
           </div>
@@ -216,7 +218,7 @@ export function SignupPage() {
         </div>
 
         <div>
-          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">Confirm Password</label>
+          <label className="block text-xs font-semibold uppercase tracking-wider text-slate-500 mb-1">{t('auth.signup.confirmPassword')}</label>
           <div className="relative">
             <Lock className="w-4 h-4 text-slate-400 absolute left-3.5 top-1/2 -translate-y-1/2" />
             <input
@@ -224,7 +226,7 @@ export function SignupPage() {
               required
               value={form.confirmPassword}
               onChange={(e) => setForm({ ...form, confirmPassword: e.target.value })}
-              placeholder="Re-enter password"
+              placeholder={t('auth.signup.confirmPlaceholder')}
               className="w-full rounded-2xl border border-slate-200 bg-slate-50/60 pl-10 pr-4 py-2.5 text-sm focus:border-emerald-500 focus:bg-white focus:outline-none"
             />
           </div>
@@ -238,7 +240,7 @@ export function SignupPage() {
             onChange={(e) => setForm({ ...form, acceptTerms: e.target.checked })}
             className="mt-0.5 h-4 w-4 rounded border-slate-300 text-emerald-600 focus:ring-emerald-500"
           />
-          <span>I accept the RisingStar10x Terms &amp; Conditions and 30-day membership policy.</span>
+          <span>{t('auth.signup.termsText')}</span>
         </label>
         {fieldErrors.acceptTerms && <p className="text-xs text-rose-600">{fieldErrors.acceptTerms}</p>}
 
@@ -248,15 +250,15 @@ export function SignupPage() {
           disabled={loading}
           className="w-full flex items-center justify-center gap-2 wellness-btn-primary py-3.5 text-sm disabled:opacity-60"
         >
-          {loading ? 'Creating Account...' : 'Create Account'}
+          {loading ? t('auth.signup.submitting') : t('auth.signup.submit')}
           {!loading && <ArrowRight className="w-4 h-4" />}
         </motion.button>
       </form>
 
       <p className="mt-5 text-center text-sm text-slate-600">
-        Already have an account?{' '}
+        {t('auth.signup.alreadyMember')}{' '}
         <Link to="/login" className="font-semibold text-emerald-700 hover:underline">
-          Sign in
+          {t('auth.signup.signIn')}
         </Link>
       </p>
     </AuthLayout>

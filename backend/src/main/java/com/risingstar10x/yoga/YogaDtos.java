@@ -54,6 +54,11 @@ public final class YogaDtos {
             OffsetDateTime completedAt
     ) {}
 
+    public record YogaWeekdayTitleDto(
+            short weekday,
+            String title
+    ) {}
+
     public record UpdateYogaScheduleRequest(
             @NotBlank @Size(max = 160) String title,
             @NotBlank String description,

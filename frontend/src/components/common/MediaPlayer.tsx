@@ -12,6 +12,7 @@ import {
 } from 'lucide-react';
 import type { MediaType } from '../../types';
 import { resolveMediaUrl } from '../../utils/mediaUrl';
+import { useLanguage } from '../../context/LanguageContext';
 
 interface MediaPlayerProps {
   mediaType: MediaType;
@@ -204,6 +205,7 @@ function ProtectedControlsOverlay({
   onCycleSpeed,
   onToggleFullscreen
 }: ProtectedControlsOverlayProps) {
+  const { t } = useLanguage();
   const safeDuration = duration > 0 ? duration : 0;
   const safeCurrent = Math.min(currentTime, safeDuration || currentTime);
   const canSeekForward = !lockSeek || currentTime < maxWatchedTime - 0.5;
@@ -230,7 +232,7 @@ function ProtectedControlsOverlay({
     >
       <div className="flex items-center justify-end">
         <span className="inline-flex items-center gap-1 rounded-full bg-black/70 text-white/90 px-2.5 py-1 text-[10px] font-semibold backdrop-blur-sm">
-          <Lock className="w-3 h-3 text-lime-300" /> Protected Player
+          <Lock className="w-3 h-3 text-lime-300" /> {t('media.protectedPlayer')}
         </span>
       </div>
 
@@ -273,11 +275,11 @@ function ProtectedControlsOverlay({
             >
               {isPlaying ? (
                 <>
-                  <Pause className="w-3.5 h-3.5 fill-current" /> Pause
+                  <Pause className="w-3.5 h-3.5 fill-current" /> {t('media.pause')}
                 </>
               ) : (
                 <>
-                  <Play className="w-3.5 h-3.5 fill-current" /> {hasEnded ? 'Watch Again' : 'Play'}
+                  <Play className="w-3.5 h-3.5 fill-current" /> {hasEnded ? t('media.watchAgain') : t('media.play')}
                 </>
               )}
             </button>
@@ -789,6 +791,7 @@ export function MediaPlayer({
   lockSeek = false,
   onVideoEnded
 }: MediaPlayerProps) {
+  const { t } = useLanguage();
   const [playing, setPlaying] = useState(false);
 
   useEffect(() => {
@@ -850,7 +853,7 @@ export function MediaPlayer({
               <Play className="w-6 h-6 ml-0.5" />
             </div>
             <span className="mt-2.5 text-xs font-semibold uppercase tracking-wider bg-slate-950/60 px-3 py-1 rounded-full">
-              Play Video
+              {t('media.playVideo')}
             </span>
           </button>
         ) : (
@@ -859,7 +862,7 @@ export function MediaPlayer({
               <Play className="w-6 h-6 ml-0.5" />
             </div>
             <span className="mt-2.5 text-xs font-semibold uppercase tracking-wider bg-slate-950/50 px-3 py-1 rounded-full">
-              Video coming soon
+              {t('media.videoComingSoon')}
             </span>
           </div>
         )}

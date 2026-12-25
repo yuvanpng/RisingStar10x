@@ -187,6 +187,7 @@ export interface CategorySummary {
   thumbnailUrl: string;
   accentColor: 'lime' | 'peach' | 'sky';
   displayOrder: number;
+  locked: boolean;
 }
 
 export interface TodayActivityItem {
@@ -249,6 +250,7 @@ export interface CategoryEntity {
   thumbnailUrl: string;
   accentColor: string;
   displayOrder: number;
+  locked: boolean;
 }
 
 export interface ContentItemSummary {
@@ -302,6 +304,11 @@ export interface YogaLogItem {
   title: string;
   status: string;
   completedAt: string;
+}
+
+export interface YogaWeekdayTitleItem {
+  weekday: number;
+  title: string;
 }
 
 export type SessionUnlockStatus = 'COMPLETED' | 'UNLOCKED' | 'LOCKED';
