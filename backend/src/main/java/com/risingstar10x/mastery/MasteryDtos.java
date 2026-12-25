@@ -1,6 +1,10 @@
 package com.risingstar10x.mastery;
 
 import com.risingstar10x.content.MediaType;
+import com.risingstar10x.content.PublicationStatus;
+import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotNull;
+import jakarta.validation.constraints.Size;
 
 import java.time.OffsetDateTime;
 import java.util.List;
@@ -73,5 +77,35 @@ public final class MasteryDtos {
             int completedSessions,
             int progressPercent,
             UUID nextUnlockedSessionId
+    ) {}
+
+    public record AdminMasterySessionDto(
+            UUID id,
+            UUID courseId,
+            String courseSlug,
+            String courseTitle,
+            int sessionNumber,
+            String title,
+            String description,
+            String educationalText,
+            MediaType mediaType,
+            String thumbnailUrl,
+            String videoUrl,
+            int displayOrder,
+            PublicationStatus publicationStatus,
+            OffsetDateTime updatedAt
+    ) {}
+
+    public record UpsertMasterySessionRequest(
+            @NotBlank String courseSlug,
+            Integer sessionNumber,
+            @NotBlank @Size(max = 180) String title,
+            @NotBlank String description,
+            @NotBlank String educationalText,
+            @NotNull MediaType mediaType,
+            @NotBlank String thumbnailUrl,
+            String videoUrl,
+            Integer displayOrder,
+            @NotNull PublicationStatus publicationStatus
     ) {}
 }

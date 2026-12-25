@@ -21,6 +21,7 @@ import com.risingstar10x.yoga.YogaLogRepository;
 import com.risingstar10x.yoga.YogaService;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.NotBlank;
+import jakarta.validation.constraints.NotEmpty;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Size;
 import org.springframework.data.domain.Page;
@@ -57,6 +58,7 @@ public class AdminController {
     private final MasteryProgressRepository masteryProgressRepository;
     private final MasteryService masteryService;
     private final CoachApRepository coachApRepository;
+    private final RoleRepository roleRepository;
     private final HabitService habitService;
     private final Clock clock;
 
@@ -74,6 +76,7 @@ public class AdminController {
             MasteryProgressRepository masteryProgressRepository,
             MasteryService masteryService,
             CoachApRepository coachApRepository,
+            RoleRepository roleRepository,
             HabitService habitService,
             Clock clock
     ) {
@@ -90,6 +93,7 @@ public class AdminController {
         this.masteryProgressRepository = masteryProgressRepository;
         this.masteryService = masteryService;
         this.coachApRepository = coachApRepository;
+        this.roleRepository = roleRepository;
         this.habitService = habitService;
         this.clock = clock;
     }
@@ -125,6 +129,13 @@ public class AdminController {
     public record UpdateUserStatusRequest(
             @NotNull AccountStatus status,
             @Size(max = 500) String reason
+    ) {}
+
+    public record UpdateUserRequest(
+            @NotBlank @Size(max = 120) String fullName,
+            @Size(max = 120) String coachName,
+            @Size(max = 120) String apName,
+            @NotEmpty java.util.List<RoleName> roles
     ) {}
 
     public record AdminUserDetailResponse(
@@ -176,6 +187,74 @@ public class AdminController {
                 membershipService.getCurrentMembership(userId),
                 membershipService.getMembershipHistory(userId, PageRequest.of(0, 20))
         ));
+    }
+
+    @PutMapping("/users/{userId}")
+    @Transactional
+    public ResponseEntity<UserProfileResponse> updateUser(
+            @AuthenticationPrincipal AuthenticatedUser admin,
+            @PathVariable UUID userId,
+            @Valid @RequestBody UpdateUserRequest request
+    ) {
+        User user = userRepository.findById(userId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "USER_NOT_FOUND", "User not found."));
+
+        if (userId.equals(admin.userId()) && !request.roles().contains(RoleName.ROLE_ADMIN)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "SELF_DEMOTION_BLOCKED",
+                    "Administrators cannot remove their own admin role.");
+        }
+
+        String resolvedCoach = null;
+        if (request.coachName() != null && !request.coachName().isBlank()) {
+            String cleanCoach = request.coachName().trim();
+            resolvedCoach = coachApRepository.findByEntryTypeAndNameIgnoreCase(CoachApType.COACH, cleanCoach)
+                    .map(CoachApEntry::getName)
+                    .orElseGet(() -> {
+                        if (user.getCoachName() != null && cleanCoach.equalsIgnoreCase(user.getCoachName())) {
+                            return user.getCoachName();
+                        }
+                        throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_COACH",
+                                "Please select a valid Coach from the list.");
+                    });
+        }
+
+        String resolvedAp = null;
+        if (request.apName() != null && !request.apName().isBlank()) {
+            String cleanAp = request.apName().trim();
+            resolvedAp = coachApRepository.findByEntryTypeAndNameIgnoreCase(CoachApType.AP, cleanAp)
+                    .map(CoachApEntry::getName)
+                    .orElseGet(() -> {
+                        if (user.getApName() != null && cleanAp.equalsIgnoreCase(user.getApName())) {
+                            return user.getApName();
+                        }
+                        throw new ApiException(HttpStatus.BAD_REQUEST, "INVALID_AP",
+                                "Please select a valid AP from the list.");
+                    });
+        }
+
+        java.util.Set<Role> resolvedRoles = new java.util.HashSet<>();
+        for (RoleName roleName : request.roles()) {
+            Role role = roleRepository.findByName(roleName)
+                    .orElseThrow(() -> new ApiException(HttpStatus.BAD_REQUEST, "INVALID_ROLE",
+                            "Role not found: " + roleName));
+            resolvedRoles.add(role);
+        }
+
+        user.setFullName(request.fullName().trim());
+        user.setCoachName(resolvedCoach);
+        user.setApName(resolvedAp);
+        user.setRoles(resolvedRoles);
+        user.setUpdatedAt(OffsetDateTime.now(clock));
+        userRepository.save(user);
+
+        String roleSummary = resolvedRoles.stream()
+                .map(r -> r.getName().name())
+                .sorted()
+                .collect(java.util.stream.Collectors.joining(", "));
+        auditService.record(admin.userId(), "USER_UPDATED", "USER", userId,
+                "Updated profile/roles (" + roleSummary + ")");
+
+        return ResponseEntity.ok(UserProfileResponse.from(user));
     }
 
     @PatchMapping("/users/{userId}/status")

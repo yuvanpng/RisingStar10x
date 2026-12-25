@@ -74,12 +74,6 @@
             <scope>runtime</scope>
         </dependency>
 
-        <!-- Email (SMTP) -->
-        <dependency>
-            <groupId>org.springframework.boot</groupId>
-            <artifactId>spring-boot-starter-mail</artifactId>
-        </dependency>
-
         <!-- Actuator (Health checks for Render) -->
         <dependency>
             <groupId>org.springframework.boot</groupId>

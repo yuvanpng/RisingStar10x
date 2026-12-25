@@ -86,6 +86,7 @@ export function ContentDetailPage() {
               videoUrl={item.videoUrl}
               title={item.title}
               className="aspect-video"
+              lockSeek
             />
           </div>
 

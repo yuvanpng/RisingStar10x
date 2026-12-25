@@ -1,5 +1,7 @@
 package com.risingstar10x.user;
 
+import com.risingstar10x.common.exception.ApiException;
+import com.risingstar10x.config.TimeConfig;
 import com.risingstar10x.content.CategoryRepository;
 import com.risingstar10x.content.PublicationStatus;
 import com.risingstar10x.habit.HabitDtos.TodayHabitItemDto;
@@ -11,12 +13,15 @@ import com.risingstar10x.notification.NotificationRepository;
 import com.risingstar10x.yoga.YogaLog;
 import com.risingstar10x.yoga.YogaLogRepository;
 import org.springframework.data.domain.PageRequest;
+import org.springframework.http.HttpStatus;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Clock;
+import java.time.DayOfWeek;
 import java.time.LocalDate;
 import java.time.format.TextStyle;
+import java.time.temporal.TemporalAdjusters;
 import java.util.*;
 import java.util.stream.Collectors;
 
@@ -62,15 +67,25 @@ public class DashboardService {
 
     @Transactional(readOnly = true)
     public UserDashboardResponse getDashboard(UUID userId) {
+        return getDashboard(userId, null);
+    }
+
+    @Transactional(readOnly = true)
+    public UserDashboardResponse getDashboard(UUID userId, LocalDate requestedDate) {
         membershipService.requireActiveMembership(userId);
 
         UserProfileResponse profile = userService.getProfile(userId);
         var membership = membershipService.getCurrentMembership(userId);
 
-        LocalDate today = LocalDate.now(clock);
-        String weekday = today.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH);
+        LocalDate today = LocalDate.now(clock.withZone(TimeConfig.IST_ZONE));
+        LocalDate targetDate = requestedDate != null ? requestedDate : today;
+        if (targetDate.isAfter(today)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "FUTURE_DATE_NOT_ALLOWED",
+                    "Cannot view dashboard for a future date.");
+        }
 
-        boolean todayYogaDone = yogaLogRepository.existsByUserIdAndSessionDate(userId, today);
+        String weekday = targetDate.getDayOfWeek().getDisplayName(TextStyle.FULL, Locale.ENGLISH);
+        boolean targetYogaDone = yogaLogRepository.existsByUserIdAndSessionDate(userId, targetDate);
         int yogaStreakDays = calculateYogaStreak(userId, today);
 
         List<MasteryCourse> courses = masteryCourseRepository
@@ -122,19 +137,27 @@ public class DashboardService {
                 ? 0
                 : (int) Math.round((completedMasterySessions * 100.0) / totalMasterySessions);
 
+        String yogaStatusLabel = targetYogaDone
+                ? "Completed"
+                : (targetDate.equals(today) ? "Ready" : "Missed");
+        String yogaActionLabel = targetYogaDone
+                ? "Review"
+                : (targetDate.equals(today) || targetDate.equals(today.minusDays(1)) ? "Start" : "View");
+
         List<TodayActivityItem> todayActivities = List.of(
                 new TodayActivityItem(
                         "yoga-today",
                         weekday + " Yoga Flow",
                         "Daily guided posture & breathwork",
-                        todayYogaDone ? "Completed" : "Ready",
-                        todayYogaDone ? 100 : 0,
-                        todayYogaDone ? "Review" : "Start",
+                        yogaStatusLabel,
+                        targetYogaDone ? 100 : 0,
+                        yogaActionLabel,
                         "/yoga",
                         "lime"
                 )
         );
-        List<TodayHabitItemDto> todayHabits = habitService.getTodayHabitsForUser(userId);
+        List<TodayHabitItemDto> todayHabits = habitService.getHabitsForUserOnDate(userId, targetDate);
+        List<DayCompletionSummary> weekSummaries = buildWeekSummaries(userId, targetDate, today);
 
         LearningProgressSummary progress = new LearningProgressSummary(
                 overallPercent,
@@ -151,13 +174,45 @@ public class DashboardService {
                 profile,
                 membership,
                 today.toString(),
+                targetDate.toString(),
                 todayActivities,
                 todayHabits,
+                weekSummaries,
                 progress,
                 getAllCategories(),
                 unreadCount,
                 notifications
         );
+    }
+
+    private List<DayCompletionSummary> buildWeekSummaries(UUID userId, LocalDate targetDate, LocalDate today) {
+        LocalDate weekSunday = targetDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY));
+        LocalDate weekSaturday = weekSunday.plusDays(6);
+
+        Set<LocalDate> yogaCompletedDates = yogaLogRepository
+                .findByUserIdAndSessionDateBetween(userId, weekSunday, weekSaturday)
+                .stream()
+                .map(YogaLog::getSessionDate)
+                .collect(Collectors.toSet());
+
+        Map<LocalDate, int[]> habitCountsByDate = habitService.getDailyHabitCompletionCounts(
+                userId, weekSunday, weekSaturday);
+
+        List<DayCompletionSummary> summaries = new ArrayList<>(7);
+        for (int i = 0; i < 7; i++) {
+            LocalDate d = weekSunday.plusDays(i);
+            if (d.isAfter(today)) {
+                summaries.add(new DayCompletionSummary(d.toString(), false, 0, 0));
+                continue;
+            }
+            int yogaDone = yogaCompletedDates.contains(d) ? 1 : 0;
+            int[] habitCounts = habitCountsByDate.getOrDefault(d, new int[]{0, 0});
+            int completedTasks = yogaDone + habitCounts[0];
+            int totalTasks = 1 + habitCounts[1];
+            boolean allCompleted = totalTasks > 0 && completedTasks >= totalTasks;
+            summaries.add(new DayCompletionSummary(d.toString(), allCompleted, completedTasks, totalTasks));
+        }
+        return summaries;
     }
 
     private int calculateYogaStreak(UUID userId, LocalDate today) {

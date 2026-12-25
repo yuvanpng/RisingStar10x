@@ -38,12 +38,21 @@ public final class DashboardDtos {
             int yogaStreakDays
     ) {}
 
+    public record DayCompletionSummary(
+            String date,
+            boolean allCompleted,
+            int completedTasks,
+            int totalTasks
+    ) {}
+
     public record UserDashboardResponse(
             UserProfileResponse user,
             MembershipResponse membership,
             String businessDateIst,
+            String selectedDate,
             List<TodayActivityItem> todayActivities,
             List<TodayHabitItemDto> todayHabits,
+            List<DayCompletionSummary> weekSummaries,
             LearningProgressSummary learningProgress,
             List<CategorySummary> categories,
             long unreadNotificationsCount,

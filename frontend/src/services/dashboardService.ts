@@ -2,8 +2,10 @@ import { apiClient } from './apiClient';
 import type { ToggleHabitResponse, UserDashboardResponse } from '../types';
 
 export const dashboardService = {
-  async getDashboard(): Promise<UserDashboardResponse> {
-    const { data } = await apiClient.get<UserDashboardResponse>('/users/me/dashboard');
+  async getDashboard(date?: string): Promise<UserDashboardResponse> {
+    const { data } = await apiClient.get<UserDashboardResponse>('/users/me/dashboard', {
+      params: date ? { date } : undefined
+    });
     return data;
   },
 

@@ -83,19 +83,24 @@ public class HabitService {
     @Transactional(readOnly = true)
     public List<TodayHabitItemDto> getTodayHabitsForUser(UUID userId) {
         LocalDate today = LocalDate.now(clock.withZone(TimeConfig.IST_ZONE));
-        LocalDate weekStart = today.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
+        return getHabitsForUserOnDate(userId, today);
+    }
+
+    @Transactional(readOnly = true)
+    public List<TodayHabitItemDto> getHabitsForUserOnDate(UUID userId, LocalDate targetDate) {
+        LocalDate weekStart = targetDate.with(TemporalAdjusters.previousOrSame(DayOfWeek.MONDAY));
         LocalDate weekEnd = weekStart.plusDays(6);
 
         List<Habit> habits = habitRepository.findByActiveTrueOrderByDisplayOrderAscCreatedAtAsc();
         Map<UUID, Set<LocalDate>> logsByHabit = loadWeekLogs(userId, weekStart, weekEnd);
 
-        int todayWeekday = today.getDayOfWeek().getValue();
+        int targetWeekday = targetDate.getDayOfWeek().getValue();
         return habits.stream()
                 .map(habit -> {
                     List<Integer> days = parseSpecificDays(habit.getSpecificDays());
                     Set<LocalDate> dates = logsByHabit.getOrDefault(habit.getId(), Set.of());
-                    boolean scheduledToday = isScheduledOnDay(habit, days, todayWeekday);
-                    boolean completedToday = dates.contains(today);
+                    boolean scheduledOnDate = isScheduledOnDay(habit, days, targetWeekday);
+                    boolean completedOnDate = dates.contains(targetDate);
                     int weeklyTarget = resolveWeeklyTarget(habit, days);
                     return new TodayHabitItemDto(
                             habit.getId(),
@@ -104,13 +109,37 @@ public class HabitService {
                             habit.getOccurrenceType(),
                             days,
                             habit.getTargetPerWeek(),
-                            scheduledToday,
-                            completedToday,
+                            scheduledOnDate,
+                            completedOnDate,
                             dates.size(),
                             weeklyTarget
                     );
                 })
                 .toList();
+    }
+
+    @Transactional(readOnly = true)
+    public Map<LocalDate, int[]> getDailyHabitCompletionCounts(UUID userId, LocalDate startDate, LocalDate endDate) {
+        List<Habit> habits = habitRepository.findByActiveTrueOrderByDisplayOrderAscCreatedAtAsc();
+        Map<UUID, Set<LocalDate>> logsByHabit = loadWeekLogs(userId, startDate, endDate);
+
+        Map<LocalDate, int[]> counts = new LinkedHashMap<>();
+        for (LocalDate d = startDate; !d.isAfter(endDate); d = d.plusDays(1)) {
+            int weekday = d.getDayOfWeek().getValue();
+            int scheduled = 0;
+            int completed = 0;
+            for (Habit habit : habits) {
+                List<Integer> days = parseSpecificDays(habit.getSpecificDays());
+                if (isScheduledOnDay(habit, days, weekday)) {
+                    scheduled++;
+                    if (logsByHabit.getOrDefault(habit.getId(), Set.of()).contains(d)) {
+                        completed++;
+                    }
+                }
+            }
+            counts.put(d, new int[]{completed, scheduled});
+        }
+        return counts;
     }
 
     @Transactional

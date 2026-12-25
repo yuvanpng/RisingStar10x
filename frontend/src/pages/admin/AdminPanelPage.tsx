@@ -13,13 +13,28 @@ import { AdminFeedbackSection } from './AdminFeedbackSection';
 import { AdminCoachesApsSection } from './AdminCoachesApsSection';
 import { AdminHabitsSection } from './AdminHabitsSection';
 import axios from 'axios';
-import type { AccountStatus, AdminOverview, ApiErrorPayload, ReactivationRequest, UserProfile } from '../../types';
+import type {
+  AccountStatus,
+  AdminOverview,
+  ApiErrorPayload,
+  ReactivationRequest,
+  ReactivationStatus,
+  UserProfile
+} from '../../types';
 
 export function AdminPanelPage() {
   const { logout } = useAuth();
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [requests, setRequests] = useState<ReactivationRequest[]>([]);
+  const [requestStatusFilter, setRequestStatusFilter] = useState<ReactivationStatus | ''>('PENDING');
+  const [requestsPage, setRequestsPage] = useState(0);
+  const [requestsTotalPages, setRequestsTotalPages] = useState(0);
+  const [reviewDrafts, setReviewDrafts] = useState<Record<string, { days: number; note: string }>>({});
+
   const [users, setUsers] = useState<UserProfile[]>([]);
+  const [usersPage, setUsersPage] = useState(0);
+  const [usersTotalPages, setUsersTotalPages] = useState(0);
+  const [usersTotalElements, setUsersTotalElements] = useState(0);
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<AccountStatus | ''>('');
   const [tab, setTab] = useState<'requests' | 'users' | 'habits' | 'coaches' | 'content' | 'yoga' | 'feedback' | 'audit'>('requests');
@@ -29,18 +44,35 @@ export function AdminPanelPage() {
   const [busyId, setBusyId] = useState<string | null>(null);
   const [selectedUserId, setSelectedUserId] = useState<string | null>(null);
 
+  const loadOverview = async () => {
+    const ov = await adminService.getOverview();
+    setOverview(ov);
+  };
+
+  const loadRequests = async (pageOverride?: number) => {
+    const targetPage = pageOverride ?? requestsPage;
+    const reqs = await adminService.getReactivations(
+      requestStatusFilter || undefined,
+      targetPage,
+      20
+    );
+    setRequests(reqs.content);
+    setRequestsTotalPages(reqs.totalPages);
+  };
+
+  const loadUsers = async (pageOverride?: number) => {
+    const targetPage = pageOverride ?? usersPage;
+    const usrs = await adminService.getUsers(search, statusFilter || undefined, targetPage, 20);
+    setUsers(usrs.content);
+    setUsersTotalPages(usrs.totalPages);
+    setUsersTotalElements(usrs.totalElements);
+  };
+
   const loadAll = async () => {
     setLoading(true);
     setError('');
     try {
-      const [ov, reqs, usrs] = await Promise.all([
-        adminService.getOverview(),
-        adminService.getReactivations('PENDING', 0, 20),
-        adminService.getUsers(search, statusFilter || undefined, 0, 30)
-      ]);
-      setOverview(ov);
-      setRequests(reqs.content);
-      setUsers(usrs.content);
+      await Promise.all([loadOverview(), loadRequests(), loadUsers()]);
     } catch {
       setError('Unable to load admin console data.');
     } finally {
@@ -49,20 +81,54 @@ export function AdminPanelPage() {
   };
 
   useEffect(() => {
-    loadAll();
-  }, [statusFilter]);
+    loadOverview().catch(() => setError('Unable to load admin console data.'));
+  }, []);
+
+  useEffect(() => {
+    setLoading(true);
+    setError('');
+    loadRequests()
+      .catch(() => setError('Unable to load approval requests.'))
+      .finally(() => setLoading(false));
+  }, [requestStatusFilter, requestsPage]);
+
+  useEffect(() => {
+    setLoading(true);
+    setError('');
+    loadUsers()
+      .catch(() => setError('Unable to load users.'))
+      .finally(() => setLoading(false));
+  }, [statusFilter, usersPage]);
+
+  const handleUserSearch = () => {
+    if (usersPage === 0) {
+      setLoading(true);
+      setError('');
+      loadUsers(0)
+        .catch(() => setError('Unable to load users.'))
+        .finally(() => setLoading(false));
+    } else {
+      setUsersPage(0);
+    }
+  };
+
+  const updateReviewDraft = (id: string, patch: Partial<{ days: number; note: string }>) => {
+    setReviewDrafts((prev) => {
+      const current = prev[id] ?? { days: 30, note: '' };
+      return { ...prev, [id]: { ...current, ...patch } };
+    });
+  };
 
   const handleReview = async (id: string, decision: 'APPROVED' | 'REJECTED') => {
     setBusyId(id);
     setError('');
     setFeedback('');
+    const draft = reviewDrafts[id];
+    const durationDays = Math.min(30, Math.max(1, draft?.days ?? 30));
+    const adminNote =
+      draft?.note?.trim() || (decision === 'APPROVED' ? 'Approved by admin' : 'Rejected by admin');
     try {
-      await adminService.reviewReactivation(
-        id,
-        decision,
-        30,
-        decision === 'APPROVED' ? 'Approved by admin' : 'Rejected by admin'
-      );
+      await adminService.reviewReactivation(id, decision, durationDays, adminNote);
       setFeedback(`Request ${decision.toLowerCase()}.`);
       await loadAll();
     } catch (err) {
@@ -190,8 +256,8 @@ export function AdminPanelPage() {
 
         <div className="flex rounded-full bg-[#EAECE6] p-1 overflow-x-auto">
           {[
-            { id: 'requests', label: `Approvals (${requests.length})` },
-            { id: 'users', label: `Users (${users.length})` },
+            { id: 'requests', label: `Approvals (${overview?.pendingRequests ?? requests.length})` },
+            { id: 'users', label: `Users (${usersTotalElements || users.length})` },
             { id: 'habits', label: 'Habits' },
             { id: 'coaches', label: 'Coaches & APs' },
             { id: 'content', label: 'Content' },
@@ -213,48 +279,153 @@ export function AdminPanelPage() {
 
         {tab === 'requests' && (
           <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <div className="flex rounded-full bg-[#EAECE6] p-1">
+                {[
+                  { value: 'PENDING', label: 'Pending' },
+                  { value: 'APPROVED', label: 'Approved' },
+                  { value: 'REJECTED', label: 'Rejected' },
+                  { value: '', label: 'All' }
+                ].map((opt) => (
+                  <button
+                    key={opt.label}
+                    type="button"
+                    onClick={() => {
+                      setRequestsPage(0);
+                      setRequestStatusFilter(opt.value as ReactivationStatus | '');
+                    }}
+                    className={`rounded-full px-3.5 py-1.5 text-xs font-semibold transition ${
+                      requestStatusFilter === opt.value
+                        ? 'bg-[#111315] text-white shadow-sm'
+                        : 'text-slate-600'
+                    }`}
+                  >
+                    {opt.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+
             {requests.length === 0 ? (
               <div className="wellness-card p-8 text-center text-sm text-slate-500">
-                No pending activation or reactivation requests.
+                No {requestStatusFilter ? requestStatusFilter.toLowerCase() : ''} activation or reactivation requests.
               </div>
             ) : (
-              requests.map((req) => (
-                <motion.div
-                  key={req.id}
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  className="wellness-card p-4 sm:p-5 flex flex-col sm:flex-row sm:items-center justify-between gap-4"
-                >
-                  <div>
-                    <div className="flex items-center gap-2">
-                      <span className="font-bold text-[#111315] text-sm">{req.userFullName}</span>
-                      <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900">
-                        {req.requestType === 'INITIAL_ACTIVATION' ? 'New Signup' : 'Reactivation'}
-                      </span>
+              requests.map((req) => {
+                const draft = reviewDrafts[req.id] ?? { days: 30, note: '' };
+                return (
+                  <motion.div
+                    key={req.id}
+                    initial={{ opacity: 0, y: 6 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    className="wellness-card p-4 sm:p-5 space-y-3"
+                  >
+                    <div className="flex flex-col sm:flex-row sm:items-start justify-between gap-3">
+                      <div className="min-w-0 flex-1">
+                        <div className="flex items-center gap-2 flex-wrap">
+                          <span className="font-bold text-[#111315] text-sm">{req.userFullName}</span>
+                          <span className="text-[11px] font-semibold px-2.5 py-0.5 rounded-full bg-sky-100 text-sky-900">
+                            {req.requestType === 'INITIAL_ACTIVATION' ? 'New Signup' : 'Reactivation'}
+                          </span>
+                          {req.status !== 'PENDING' && (
+                            <span
+                              className={`text-[11px] font-semibold px-2.5 py-0.5 rounded-full ${
+                                req.status === 'APPROVED'
+                                  ? 'bg-emerald-100 text-emerald-900'
+                                  : 'bg-rose-100 text-rose-800'
+                              }`}
+                            >
+                              {req.status}
+                            </span>
+                          )}
+                        </div>
+                        <p className="text-xs text-slate-500 mt-0.5">
+                          {req.userEmail} • Requested {new Date(req.createdAt).toLocaleDateString('en-IN')}
+                        </p>
+                        {req.userNote && (
+                          <p className="text-xs text-slate-700 mt-2 bg-[#F2F4EE] rounded-2xl p-3">{req.userNote}</p>
+                        )}
+                        {req.status !== 'PENDING' && (req.adminNote || req.reviewedAt) && (
+                          <p className="text-xs text-slate-600 mt-2">
+                            {req.adminNote ? `Admin note: ${req.adminNote}` : ''}
+                            {req.adminNote && req.reviewedAt ? ' • ' : ''}
+                            {req.reviewedAt ? `Reviewed ${new Date(req.reviewedAt).toLocaleString('en-IN')}` : ''}
+                          </p>
+                        )}
+                      </div>
                     </div>
-                    <p className="text-xs text-slate-500 mt-0.5">{req.userEmail}</p>
-                    {req.userNote && (
-                      <p className="text-xs text-slate-700 mt-2 bg-[#F2F4EE] rounded-2xl p-3">{req.userNote}</p>
+
+                    {req.status === 'PENDING' && (
+                      <div className="flex flex-col sm:flex-row sm:items-center gap-2 pt-1 border-t border-slate-100">
+                        <div className="flex items-center gap-2 flex-1">
+                          <label className="text-[11px] font-semibold text-slate-500 shrink-0">Days</label>
+                          <input
+                            type="number"
+                            min={1}
+                            max={30}
+                            value={draft.days}
+                            onChange={(e) =>
+                              updateReviewDraft(req.id, {
+                                days: Math.min(30, Math.max(1, Number(e.target.value) || 1))
+                              })
+                            }
+                            aria-label="Approval duration in days"
+                            className="wellness-input w-20 py-2 text-xs"
+                          />
+                          <input
+                            type="text"
+                            value={draft.note}
+                            onChange={(e) => updateReviewDraft(req.id, { note: e.target.value })}
+                            placeholder="Admin note (optional)"
+                            aria-label="Admin note"
+                            className="wellness-input flex-1 py-2 text-xs"
+                          />
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            disabled={busyId === req.id}
+                            onClick={() => handleReview(req.id, 'APPROVED')}
+                            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 wellness-btn-primary px-4 py-2 text-xs"
+                          >
+                            <Check className="w-4 h-4" /> Approve {draft.days}d
+                          </button>
+                          <button
+                            disabled={busyId === req.id}
+                            onClick={() => handleReview(req.id, 'REJECTED')}
+                            className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-4 py-2 text-xs font-semibold transition"
+                          >
+                            <X className="w-4 h-4" /> Reject
+                          </button>
+                        </div>
+                      </div>
                     )}
-                  </div>
-                  <div className="flex items-center gap-2">
-                    <button
-                      disabled={busyId === req.id}
-                      onClick={() => handleReview(req.id, 'APPROVED')}
-                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 wellness-btn-primary px-4 py-2.5 text-xs"
-                    >
-                      <Check className="w-4 h-4" /> Approve 30d
-                    </button>
-                    <button
-                      disabled={busyId === req.id}
-                      onClick={() => handleReview(req.id, 'REJECTED')}
-                      className="flex-1 sm:flex-none inline-flex items-center justify-center gap-1.5 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700 border border-rose-200 px-4 py-2.5 text-xs font-semibold transition"
-                    >
-                      <X className="w-4 h-4" /> Reject
-                    </button>
-                  </div>
-                </motion.div>
-              ))
+                  </motion.div>
+                );
+              })
+            )}
+
+            {requestsTotalPages > 1 && (
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  disabled={requestsPage <= 0}
+                  onClick={() => setRequestsPage((p) => Math.max(0, p - 1))}
+                  className="rounded-full bg-white border border-slate-200 px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                >
+                  Previous
+                </button>
+                <span className="text-xs text-slate-500">
+                  Page {requestsPage + 1} of {requestsTotalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={requestsPage + 1 >= requestsTotalPages}
+                  onClick={() => setRequestsPage((p) => p + 1)}
+                  className="rounded-full bg-white border border-slate-200 px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
             )}
           </div>
         )}
@@ -269,14 +440,14 @@ export function AdminPanelPage() {
                     type="text"
                     value={search}
                     onChange={(e) => setSearch(e.target.value)}
-                    onKeyDown={(e) => e.key === 'Enter' && loadAll()}
+                    onKeyDown={(e) => e.key === 'Enter' && handleUserSearch()}
                     placeholder="Search by name, email, or mobile"
                     className="wellness-input bg-white pl-11 border border-slate-200"
                   />
                 </div>
                 <button
                   type="button"
-                  onClick={loadAll}
+                  onClick={handleUserSearch}
                   className="wellness-btn-primary px-4 py-2 text-xs shrink-0"
                 >
                   Search
@@ -284,7 +455,10 @@ export function AdminPanelPage() {
               </div>
               <select
                 value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value as AccountStatus | '')}
+                onChange={(e) => {
+                  setUsersPage(0);
+                  setStatusFilter(e.target.value as AccountStatus | '');
+                }}
                 className="wellness-input bg-white border border-slate-200 sm:w-48"
               >
                 <option value="">All Statuses</option>
@@ -359,6 +533,30 @@ export function AdminPanelPage() {
                 </div>
               </div>
             ))}
+
+            {usersTotalPages > 1 && (
+              <div className="flex items-center justify-between pt-2">
+                <button
+                  type="button"
+                  disabled={usersPage <= 0}
+                  onClick={() => setUsersPage((p) => Math.max(0, p - 1))}
+                  className="rounded-full bg-white border border-slate-200 px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                >
+                  Previous
+                </button>
+                <span className="text-xs text-slate-500">
+                  Page {usersPage + 1} of {usersTotalPages}
+                </span>
+                <button
+                  type="button"
+                  disabled={usersPage + 1 >= usersTotalPages}
+                  onClick={() => setUsersPage((p) => p + 1)}
+                  className="rounded-full bg-white border border-slate-200 px-4 py-2 text-xs font-semibold disabled:opacity-50"
+                >
+                  Next
+                </button>
+              </div>
+            )}
           </div>
         )}
 

@@ -216,12 +216,21 @@ export interface NotificationItem {
   createdAt: string;
 }
 
+export interface DayCompletionSummary {
+  date: string;
+  allCompleted: boolean;
+  completedTasks: number;
+  totalTasks: number;
+}
+
 export interface UserDashboardResponse {
   user: UserProfile;
   membership: Membership | null;
   businessDateIst?: string;
+  selectedDate?: string;
   todayActivities: TodayActivityItem[];
   todayHabits: TodayHabitItem[];
+  weekSummaries?: DayCompletionSummary[];
   learningProgress: LearningProgressSummary;
   categories: CategorySummary[];
   unreadNotificationsCount: number;
@@ -346,6 +355,23 @@ export interface CourseProgress {
   completedSessions: number;
   progressPercent: number;
   nextUnlockedSessionId?: string;
+}
+
+export interface AdminMasterySession {
+  id: string;
+  courseId: string;
+  courseSlug: string;
+  courseTitle: string;
+  sessionNumber: number;
+  title: string;
+  description: string;
+  educationalText: string;
+  mediaType: MediaType;
+  thumbnailUrl: string;
+  videoUrl?: string | null;
+  displayOrder: number;
+  publicationStatus: PublicationStatus;
+  updatedAt: string;
 }
 
 export type SessionFeedbackType = 'YOGA' | 'MASTERY';

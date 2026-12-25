@@ -10,4 +10,5 @@ import java.util.UUID;
 public interface MasteryCourseRepository extends JpaRepository<MasteryCourse, UUID> {
     List<MasteryCourse> findByPublicationStatusOrderByDisplayOrderAsc(PublicationStatus status);
     Optional<MasteryCourse> findBySlugAndPublicationStatus(String slug, PublicationStatus status);
+    Optional<MasteryCourse> findBySlug(String slug);
 }

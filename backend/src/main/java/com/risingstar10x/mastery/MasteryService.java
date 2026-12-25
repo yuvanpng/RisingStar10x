@@ -1,5 +1,6 @@
 package com.risingstar10x.mastery;
 
+import com.risingstar10x.audit.AuditService;
 import com.risingstar10x.common.exception.ApiException;
 import com.risingstar10x.config.TimeConfig;
 import com.risingstar10x.content.PublicationStatus;
@@ -22,6 +23,7 @@ public class MasteryService {
     private final MasterySessionRepository sessionRepository;
     private final MasteryProgressRepository progressRepository;
     private final MembershipService membershipService;
+    private final AuditService auditService;
     private final Clock clock;
 
     public MasteryService(
@@ -29,12 +31,14 @@ public class MasteryService {
             MasterySessionRepository sessionRepository,
             MasteryProgressRepository progressRepository,
             MembershipService membershipService,
+            AuditService auditService,
             Clock clock
     ) {
         this.courseRepository = courseRepository;
         this.sessionRepository = sessionRepository;
         this.progressRepository = progressRepository;
         this.membershipService = membershipService;
+        this.auditService = auditService;
         this.clock = clock;
     }
 
@@ -261,5 +265,113 @@ public class MasteryService {
                 .orElse(null);
 
         return new CourseProgressDto(course.getId(), course.getSlug(), total, completed, pct, nextUnlocked);
+    }
+
+    // ---- Admin Mastery Session Management ----
+
+    @Transactional(readOnly = true)
+    public List<AdminMasterySessionDto> listAdminSessions(String courseSlug, PublicationStatus status) {
+        Map<UUID, MasteryCourse> coursesById = courseRepository.findAll().stream()
+                .collect(Collectors.toMap(MasteryCourse::getId, c -> c));
+
+        List<MasterySession> sessions;
+        if (courseSlug != null && !courseSlug.isBlank()) {
+            MasteryCourse course = courseRepository.findBySlug(courseSlug.trim())
+                    .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "Mastery course not found."));
+            sessions = sessionRepository.findByCourseIdOrderByDisplayOrderAscSessionNumberAsc(course.getId());
+        } else {
+            sessions = sessionRepository.findAllByOrderByCourseIdAscDisplayOrderAscSessionNumberAsc();
+        }
+
+        return sessions.stream()
+                .filter(s -> status == null || s.getPublicationStatus() == status)
+                .map(s -> toAdminSessionDto(s, coursesById.get(s.getCourseId())))
+                .toList();
+    }
+
+    @Transactional
+    public AdminMasterySessionDto createAdminSession(UUID adminId, UpsertMasterySessionRequest request) {
+        MasteryCourse course = courseRepository.findBySlug(request.courseSlug().trim())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "Mastery course not found."));
+
+        List<MasterySession> existing = sessionRepository.findByCourseIdOrderByDisplayOrderAscSessionNumberAsc(course.getId());
+        int nextNumber = existing.stream().mapToInt(MasterySession::getSessionNumber).max().orElse(0) + 1;
+
+        OffsetDateTime now = OffsetDateTime.now(clock.withZone(TimeConfig.IST_ZONE));
+        MasterySession session = new MasterySession();
+        session.setId(UUID.randomUUID());
+        session.setCourseId(course.getId());
+        session.setSessionNumber(request.sessionNumber() != null && request.sessionNumber() > 0 ? request.sessionNumber() : nextNumber);
+        session.setDisplayOrder(request.displayOrder() != null && request.displayOrder() > 0 ? request.displayOrder() : session.getSessionNumber());
+        session.setCreatedAt(now);
+        applyAdminSessionFields(session, request, now);
+        sessionRepository.save(session);
+
+        auditService.record(adminId, "MASTERY_SESSION_CREATED", "MASTERY_SESSION", session.getId(),
+                course.getTitle() + " - Session " + session.getSessionNumber() + ": " + session.getTitle());
+        return toAdminSessionDto(session, course);
+    }
+
+    @Transactional
+    public AdminMasterySessionDto updateAdminSession(UUID adminId, UUID sessionId, UpsertMasterySessionRequest request) {
+        MasterySession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Mastery session not found."));
+        MasteryCourse course = courseRepository.findBySlug(request.courseSlug().trim())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "COURSE_NOT_FOUND", "Mastery course not found."));
+
+        OffsetDateTime now = OffsetDateTime.now(clock.withZone(TimeConfig.IST_ZONE));
+        session.setCourseId(course.getId());
+        if (request.sessionNumber() != null && request.sessionNumber() > 0) {
+            session.setSessionNumber(request.sessionNumber());
+        }
+        if (request.displayOrder() != null && request.displayOrder() > 0) {
+            session.setDisplayOrder(request.displayOrder());
+        }
+        applyAdminSessionFields(session, request, now);
+        sessionRepository.save(session);
+
+        auditService.record(adminId, "MASTERY_SESSION_UPDATED", "MASTERY_SESSION", session.getId(),
+                course.getTitle() + " - Session " + session.getSessionNumber() + ": " + session.getTitle());
+        return toAdminSessionDto(session, course);
+    }
+
+    @Transactional
+    public void archiveAdminSession(UUID adminId, UUID sessionId) {
+        MasterySession session = sessionRepository.findById(sessionId)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "SESSION_NOT_FOUND", "Mastery session not found."));
+        session.setPublicationStatus(PublicationStatus.ARCHIVED);
+        session.setUpdatedAt(OffsetDateTime.now(clock.withZone(TimeConfig.IST_ZONE)));
+        sessionRepository.save(session);
+        auditService.record(adminId, "MASTERY_SESSION_ARCHIVED", "MASTERY_SESSION", session.getId(), session.getTitle());
+    }
+
+    private void applyAdminSessionFields(MasterySession session, UpsertMasterySessionRequest request, OffsetDateTime now) {
+        session.setTitle(request.title().trim());
+        session.setDescription(request.description().trim());
+        session.setEducationalText(request.educationalText().trim());
+        session.setMediaType(request.mediaType());
+        session.setThumbnailUrl(request.thumbnailUrl().trim());
+        session.setVideoUrl(request.videoUrl() != null && !request.videoUrl().trim().isEmpty() ? request.videoUrl().trim() : null);
+        session.setPublicationStatus(request.publicationStatus());
+        session.setUpdatedAt(now);
+    }
+
+    private AdminMasterySessionDto toAdminSessionDto(MasterySession s, MasteryCourse course) {
+        return new AdminMasterySessionDto(
+                s.getId(),
+                s.getCourseId(),
+                course != null ? course.getSlug() : "",
+                course != null ? course.getTitle() : "Mastery",
+                s.getSessionNumber(),
+                s.getTitle(),
+                s.getDescription(),
+                s.getEducationalText(),
+                s.getMediaType(),
+                s.getThumbnailUrl(),
+                s.getVideoUrl(),
+                s.getDisplayOrder(),
+                s.getPublicationStatus(),
+                s.getUpdatedAt()
+        );
     }
 }

@@ -11,4 +11,6 @@ public interface MasterySessionRepository extends JpaRepository<MasterySession, 
             UUID courseId,
             PublicationStatus status
     );
+    List<MasterySession> findByCourseIdOrderByDisplayOrderAscSessionNumberAsc(UUID courseId);
+    List<MasterySession> findAllByOrderByCourseIdAscDisplayOrderAscSessionNumberAsc();
 }

@@ -3,6 +3,7 @@ package com.risingstar10x;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.risingstar10x.admin.AdminController.SendNotificationRequest;
+import com.risingstar10x.admin.AdminController.UpdateUserRequest;
 import com.risingstar10x.auth.AuthDtos.LoginRequest;
 import com.risingstar10x.auth.AuthDtos.SignupRequest;
 import com.risingstar10x.membership.MembershipService;
@@ -25,6 +26,7 @@ import java.util.UUID;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.delete;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.put;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
@@ -128,6 +130,54 @@ class Phase7AdminIntegrationTest {
                         .content(objectMapper.writeValueAsString(signup)))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.email").value("kiran@example.com"));
+    }
+
+    @Test
+    void adminCanUpdateUserProfileCoachApAndRoles() throws Exception {
+        User admin = createUser("p7-edit-admin@risingstar10x.com", "9444444404", true, AccountStatus.ACTIVE);
+        User member = createUser("p7-edit-member@risingstar10x.com", "9444444405", false, AccountStatus.ACTIVE);
+        String adminJwt = login("p7-edit-admin@risingstar10x.com", "Pass@10x");
+
+        mockMvc.perform(post("/api/admin/coaches-aps")
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateCoachApRequest(CoachApType.COACH, "Coach Meera"))))
+                .andExpect(status().isCreated());
+
+        mockMvc.perform(post("/api/admin/coaches-aps")
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateCoachApRequest(CoachApType.AP, "AP Vikram"))))
+                .andExpect(status().isCreated());
+
+        // 1. Update member's full name, Coach, AP, and promote to ROLE_ADMIN
+        mockMvc.perform(put("/api/admin/users/" + member.getId())
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateUserRequest(
+                                "Updated Member Name",
+                                "Coach Meera",
+                                "AP Vikram",
+                                java.util.List.of(RoleName.ROLE_USER, RoleName.ROLE_ADMIN)
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Updated Member Name"))
+                .andExpect(jsonPath("$.coachName").value("Coach Meera"))
+                .andExpect(jsonPath("$.apName").value("AP Vikram"))
+                .andExpect(jsonPath("$.roles.length()").value(2));
+
+        // 2. Admin cannot remove ROLE_ADMIN from their own account
+        mockMvc.perform(put("/api/admin/users/" + admin.getId())
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new UpdateUserRequest(
+                                "Self Admin",
+                                null,
+                                null,
+                                java.util.List.of(RoleName.ROLE_USER)
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.error").value("SELF_DEMOTION_BLOCKED"));
     }
 
     private User createUser(String email, String mobile, boolean isAdmin, AccountStatus status) {

@@ -3,6 +3,7 @@ import { motion } from 'framer-motion';
 import { ArrowLeft, BookOpen, ChevronRight, Play } from 'lucide-react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { contentService } from '../../services/contentService';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 import type { ContentItemSummary } from '../../types';
 import axios from 'axios';
 
@@ -109,7 +110,7 @@ export function CategoryContentListPage() {
             >
               <div className="relative sm:w-44 aspect-[16/10] sm:aspect-auto bg-slate-100 shrink-0">
                 <img
-                  src={item.thumbnailUrl}
+                  src={resolveMediaUrl(item.thumbnailUrl)}
                   alt={item.title}
                   loading="lazy"
                   className="w-full h-full object-cover"

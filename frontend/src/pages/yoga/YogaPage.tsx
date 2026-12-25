@@ -89,9 +89,6 @@ export function YogaPage() {
   const handleVideoEnded = (session: YogaSessionCard) => {
     setVideoWatchedByDate((prev) => ({ ...prev, [session.sessionDate]: true }));
     setVideoWarningByDate((prev) => ({ ...prev, [session.sessionDate]: '' }));
-    if (session.state !== 'COMPLETED') {
-      void completeYogaSession(session);
-    }
   };
 
   const renderSessionCard = (session: YogaSessionCard, isYesterday: boolean) => {
@@ -103,7 +100,7 @@ export function YogaPage() {
         key={session.sessionDate}
         initial={{ opacity: 0, y: 10 }}
         animate={{ opacity: 1, y: 0 }}
-        className={`wellness-card overflow-hidden ${isYesterday ? 'border-amber-300/80' : ''}`}
+        className={`wellness-card overflow-hidden ${isYesterday ? 'border-amber-500' : 'border-[#111315]'}`}
       >
         <div className="p-2 pb-0 space-y-2">
           <div className="flex items-center justify-between px-2 pt-1">
@@ -157,26 +154,33 @@ export function YogaPage() {
           </div>
 
           {!isCompleted ? (
-            <div className="space-y-2">
-              {videoWarningByDate[session.sessionDate] && (
-                <div className="rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
-                  {videoWarningByDate[session.sessionDate]}
+            (() => {
+              const hasVideo = session.mediaType === 'VIDEO' && !!session.videoUrl?.trim();
+              const isLockedByVideo = hasVideo && !videoWatchedByDate[session.sessionDate];
+              return (
+                <div className="space-y-2">
+                  {(videoWarningByDate[session.sessionDate] || isLockedByVideo) && (
+                    <div className="rounded-2xl bg-amber-50 border border-amber-200 px-3.5 py-2.5 text-xs font-semibold text-amber-900">
+                      {videoWarningByDate[session.sessionDate] ||
+                        'Watch the full video above to unlock the completion button.'}
+                    </div>
+                  )}
+                  <motion.button
+                    whileTap={isLockedByVideo ? undefined : { scale: 0.98 }}
+                    disabled={isBusy || isLockedByVideo}
+                    onClick={() => handleCompleteClick(session)}
+                    className="w-full wellness-btn-primary py-3.5 text-sm flex items-center justify-center gap-2 disabled:opacity-50 disabled:cursor-not-allowed"
+                  >
+                    <CheckCircle2 className="w-4 h-4 text-lime-300" />
+                    {isBusy
+                      ? 'Logging completion...'
+                      : isYesterday
+                        ? 'Mark Yesterday Completed'
+                        : 'Mark Today Completed'}
+                  </motion.button>
                 </div>
-              )}
-              <motion.button
-                whileTap={{ scale: 0.98 }}
-                disabled={isBusy}
-                onClick={() => handleCompleteClick(session)}
-                className="w-full wellness-btn-primary py-3.5 text-sm flex items-center justify-center gap-2 disabled:opacity-60"
-              >
-                <CheckCircle2 className="w-4 h-4 text-lime-300" />
-                {isBusy
-                  ? 'Logging completion...'
-                  : isYesterday
-                    ? 'Mark Yesterday Completed'
-                    : 'Mark Today Completed'}
-              </motion.button>
-            </div>
+              );
+            })()
           ) : (
             <div className="rounded-2xl bg-[#E9F5D0] px-4 py-3 text-xs font-semibold text-lime-950 flex items-center gap-2">
               <CheckCircle2 className="w-4 h-4 text-lime-700 shrink-0" />

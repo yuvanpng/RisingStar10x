@@ -53,6 +53,19 @@ export const adminService = {
     return data;
   },
 
+  async updateUser(
+    userId: string,
+    payload: {
+      fullName: string;
+      coachName?: string | null;
+      apName?: string | null;
+      roles: string[];
+    }
+  ): Promise<UserProfile> {
+    const { data } = await apiClient.put<UserProfile>(`/admin/users/${userId}`, payload);
+    return data;
+  },
+
   async updateUserStatus(userId: string, status: AccountStatus, reason = ''): Promise<UserProfile> {
     const { data } = await apiClient.patch<UserProfile>(`/admin/users/${userId}/status`, { status, reason });
     return data;

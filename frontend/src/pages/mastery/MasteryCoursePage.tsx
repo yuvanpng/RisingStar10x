@@ -16,6 +16,7 @@ import { masteryService } from '../../services/masteryService';
 import { useAuth } from '../../context/AuthContext';
 import { CertificateCard } from '../../components/common/CertificateCard';
 import { formatCertificateDate } from '../../utils/certificateGenerator';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 import type { MasteryCourseDetail } from '../../types';
 import axios from 'axios';
 
@@ -116,7 +117,7 @@ export function MasteryCoursePage() {
                   <p className="text-xs text-slate-600 mt-0.5">{course.description}</p>
                 </div>
                 <img
-                  src={course.thumbnailUrl}
+                  src={resolveMediaUrl(course.thumbnailUrl)}
                   alt={course.title}
                   className="h-16 w-16 rounded-2xl object-cover border border-white shadow-sm shrink-0"
                 />

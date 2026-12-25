@@ -72,9 +72,6 @@ export function MasterySessionPage() {
   const handleVideoEnded = () => {
     setVideoWatched(true);
     setVideoWarning('');
-    if (session && session.unlockStatus !== 'COMPLETED') {
-      void completeMasterySession();
-    }
   };
 
   return (
@@ -151,22 +148,28 @@ export function MasterySessionPage() {
                 Session Completed
               </div>
             ) : (
-              <div className="space-y-2">
-                {videoWarning && (
-                  <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-semibold text-amber-900">
-                    {videoWarning}
+              (() => {
+                const hasVideo = session.mediaType === 'VIDEO' && !!session.videoUrl?.trim();
+                const isLockedByVideo = hasVideo && !videoWatched;
+                return (
+                  <div className="space-y-2">
+                    {(videoWarning || isLockedByVideo) && (
+                      <div className="rounded-2xl bg-amber-50 border border-amber-200 px-4 py-3 text-xs font-semibold text-amber-900">
+                        {videoWarning || 'Watch the full video above to unlock the Complete Session button.'}
+                      </div>
+                    )}
+                    <motion.button
+                      whileTap={isLockedByVideo ? undefined : { scale: 0.98 }}
+                      disabled={completing || isLockedByVideo}
+                      onClick={handleCompleteClick}
+                      className="w-full wellness-btn-primary py-4 text-sm flex items-center justify-center gap-2 shadow-lg disabled:opacity-50 disabled:cursor-not-allowed"
+                    >
+                      <CheckCircle2 className="w-4 h-4 text-lime-300" />
+                      {completing ? 'Completing...' : 'Complete Session & Unlock Next'}
+                    </motion.button>
                   </div>
-                )}
-                <motion.button
-                  whileTap={{ scale: 0.98 }}
-                  disabled={completing}
-                  onClick={handleCompleteClick}
-                  className="w-full wellness-btn-primary py-4 text-sm flex items-center justify-center gap-2 shadow-lg"
-                >
-                  <CheckCircle2 className="w-4 h-4 text-lime-300" />
-                  {completing ? 'Completing...' : 'Complete Session & Unlock Next'}
-                </motion.button>
-              </div>
+                );
+              })()
             )}
           </>
         )}

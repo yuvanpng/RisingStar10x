@@ -5,9 +5,12 @@ import com.fasterxml.jackson.databind.ObjectMapper;
 import com.risingstar10x.auth.AuthDtos.LoginRequest;
 import com.risingstar10x.config.TimeConfig;
 import com.risingstar10x.habit.HabitDtos.CreateOrUpdateHabitRequest;
+import com.risingstar10x.habit.HabitLog;
+import com.risingstar10x.habit.HabitLogRepository;
 import com.risingstar10x.habit.HabitOccurrenceType;
 import com.risingstar10x.membership.MembershipService;
 import com.risingstar10x.user.*;
+import com.risingstar10x.yoga.YogaService;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -40,6 +43,8 @@ class Phase9HabitIntegrationTest {
     @Autowired private MembershipService membershipService;
     @Autowired private PasswordEncoder passwordEncoder;
     @Autowired private Clock clock;
+    @Autowired private HabitLogRepository habitLogRepository;
+    @Autowired private YogaService yogaService;
 
     @Test
     void adminManagesHabitsUserTogglesOnDashboardAndAdminSeesProgress() throws Exception {
@@ -121,6 +126,74 @@ class Phase9HabitIntegrationTest {
         // 7. Member cannot access admin habits endpoint; Admin can delete habit
         mockMvc.perform(get("/api/admin/habits").header("Authorization", "Bearer " + memberJwt))
                 .andExpect(status().isForbidden());
+
+        mockMvc.perform(delete("/api/admin/habits/" + habitId)
+                        .header("Authorization", "Bearer " + adminJwt))
+                .andExpect(status().isNoContent());
+    }
+
+    @Test
+    void dashboardSupportsPreviousDayAndReportsAllCompletedInWeekSummaries() throws Exception {
+        User admin = createUser("p9-prev-admin@risingstar10x.com", "9900000011", true, AccountStatus.ACTIVE);
+        User member = createUser("p9-prev-member@risingstar10x.com", "9900000012", false, AccountStatus.PENDING_APPROVAL);
+        membershipService.grantMembership(member.getId(), admin.getId(), 30, "Phase 9 prev day test");
+
+        String adminJwt = login("p9-prev-admin@risingstar10x.com", "Pass@10x");
+        String memberJwt = login("p9-prev-member@risingstar10x.com", "Pass@10x");
+
+        LocalDate today = LocalDate.now(clock.withZone(TimeConfig.IST_ZONE));
+        LocalDate yesterday = today.minusDays(1);
+        int yesterdayIso = yesterday.getDayOfWeek().getValue();
+
+        MvcResult createRes = mockMvc.perform(post("/api/admin/habits")
+                        .header("Authorization", "Bearer " + adminJwt)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(new CreateOrUpdateHabitRequest(
+                                "Hydrate 2L",
+                                "Drink water",
+                                HabitOccurrenceType.SPECIFIC_DAYS,
+                                List.of(yesterdayIso),
+                                null,
+                                1,
+                                true
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+
+        UUID habitId = UUID.fromString(objectMapper.readTree(createRes.getResponse().getContentAsString()).get("id").asText());
+
+        // Before completing yesterday's tasks, yesterday is not allCompleted
+        mockMvc.perform(get("/api/users/me/dashboard")
+                        .param("date", yesterday.toString())
+                        .header("Authorization", "Bearer " + memberJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.selectedDate").value(yesterday.toString()))
+                .andExpect(jsonPath("$.weekSummaries.length()").value(7))
+                .andExpect(jsonPath("$.weekSummaries[?(@.date=='" + yesterday + "')].allCompleted").value(false));
+
+        // Complete yesterday's yoga and habit
+        yogaService.completeSession(member.getId(), yesterday);
+        HabitLog log = new HabitLog();
+        log.setId(UUID.randomUUID());
+        log.setHabitId(habitId);
+        log.setUserId(member.getId());
+        log.setLogDate(yesterday);
+        log.setCompletedAt(OffsetDateTime.now(clock.withZone(TimeConfig.IST_ZONE)));
+        habitLogRepository.save(log);
+
+        mockMvc.perform(get("/api/users/me/dashboard")
+                        .param("date", yesterday.toString())
+                        .header("Authorization", "Bearer " + memberJwt))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.todayActivities[0].progressPercent").value(100))
+                .andExpect(jsonPath("$.todayHabits[?(@.id=='" + habitId + "')].completedToday").value(true))
+                .andExpect(jsonPath("$.weekSummaries[?(@.date=='" + yesterday + "')].allCompleted").value(true));
+
+        // Future date is rejected
+        mockMvc.perform(get("/api/users/me/dashboard")
+                        .param("date", today.plusDays(1).toString())
+                        .header("Authorization", "Bearer " + memberJwt))
+                .andExpect(status().isBadRequest());
 
         mockMvc.perform(delete("/api/admin/habits/" + habitId)
                         .header("Authorization", "Bearer " + adminJwt))

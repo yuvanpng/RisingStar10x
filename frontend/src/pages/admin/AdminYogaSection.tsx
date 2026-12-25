@@ -1,6 +1,8 @@
 import React, { useEffect, useState } from 'react';
 import { Edit3, Save, X } from 'lucide-react';
 import { adminService } from '../../services/adminService';
+import { ThumbnailField } from '../../components/admin/ThumbnailField';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 import type { MediaType, YogaScheduleItem } from '../../types';
 
 const WEEKDAYS = ['', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday'];
@@ -98,7 +100,7 @@ export function AdminYogaSection() {
             className="wellness-input"
             placeholder="Guidance instructions"
           />
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          <div className="grid grid-cols-1 gap-2.5">
             <select
               value={editing.mediaType}
               onChange={(e) => setEditing({ ...editing, mediaType: e.target.value as MediaType })}
@@ -107,13 +109,10 @@ export function AdminYogaSection() {
               <option value="IMAGE_PLACEHOLDER">Image Placeholder</option>
               <option value="VIDEO">Video</option>
             </select>
-            <input
-              type="url"
-              required
+            <ThumbnailField
               value={editing.thumbnailUrl}
-              onChange={(e) => setEditing({ ...editing, thumbnailUrl: e.target.value })}
-              className="wellness-input sm:col-span-2"
-              placeholder="Thumbnail URL"
+              onChange={(nextUrl) => setEditing({ ...editing, thumbnailUrl: nextUrl })}
+              placeholder="Thumbnail / placeholder image URL or upload"
             />
           </div>
           {editing.mediaType === 'VIDEO' && (
@@ -141,7 +140,7 @@ export function AdminYogaSection() {
         schedules.map((s) => (
         <div key={s.id} className="wellness-card p-4 flex items-center justify-between gap-3">
           <div className="flex items-center gap-3 min-w-0">
-            <img src={s.thumbnailUrl} alt={s.title} className="h-12 w-16 rounded-xl object-cover shrink-0" />
+            <img src={resolveMediaUrl(s.thumbnailUrl)} alt={s.title} className="h-12 w-16 rounded-xl object-cover shrink-0" />
             <div className="min-w-0">
               <span className="text-[10px] font-bold uppercase tracking-wider text-lime-800 bg-lime-100 px-2 py-0.5 rounded-full">
                 {WEEKDAYS[s.weekday]}

@@ -2,11 +2,22 @@ import React, { useEffect, useState } from 'react';
 import { Archive, Edit3, Plus, Save, X } from 'lucide-react';
 import axios from 'axios';
 import { contentService } from '../../services/contentService';
-import type { ApiErrorPayload, CategoryEntity, ContentItemDetail, MediaType, PublicationStatus } from '../../types';
+import { masteryService } from '../../services/masteryService';
+import { ThumbnailField } from '../../components/admin/ThumbnailField';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
+import type {
+  AdminMasterySession,
+  ApiErrorPayload,
+  CategoryEntity,
+  ContentItemDetail,
+  MediaType,
+  PublicationStatus
+} from '../../types';
 
 export function AdminContentSection() {
   const [categories, setCategories] = useState<CategoryEntity[]>([]);
   const [items, setItems] = useState<ContentItemDetail[]>([]);
+  const [masterySessions, setMasterySessions] = useState<AdminMasterySession[]>([]);
   const [filterCategoryId, setFilterCategoryId] = useState('');
   const [filterStatus, setFilterStatus] = useState<PublicationStatus | ''>('');
   const [page, setPage] = useState(0);
@@ -16,10 +27,12 @@ export function AdminContentSection() {
   const [feedback, setFeedback] = useState('');
 
   const [editingId, setEditingId] = useState<string | null>(null);
+  const [editingKind, setEditingKind] = useState<'CONTENT' | 'MASTERY'>('CONTENT');
   const [showForm, setShowForm] = useState(false);
   const [saving, setSaving] = useState(false);
   const [form, setForm] = useState({
     categoryId: '',
+    sessionNumber: 1,
     title: '',
     shortDescription: '',
     detailedDescription: '',
@@ -31,6 +44,11 @@ export function AdminContentSection() {
     displayOrder: 1,
     publicationStatus: 'PUBLISHED' as PublicationStatus
   });
+
+  const selectedFilterCategory = categories.find((c) => c.id === filterCategoryId);
+  const isMasteryFilter = selectedFilterCategory?.moduleType === 'MASTERY';
+  const formCategory = categories.find((c) => c.id === form.categoryId);
+  const isMasteryForm = editingId ? editingKind === 'MASTERY' : formCategory?.moduleType === 'MASTERY';
 
   const loadCategories = async () => {
     try {
@@ -48,14 +66,30 @@ export function AdminContentSection() {
     setLoading(true);
     setError('');
     try {
-      const res = await contentService.getAdminContent(
-        filterCategoryId || undefined,
-        filterStatus || undefined,
-        page,
-        15
-      );
-      setItems(res.content);
-      setTotalPages(res.totalPages);
+      if (isMasteryFilter && selectedFilterCategory) {
+        const sessions = await masteryService.getAdminSessions(
+          selectedFilterCategory.slug,
+          filterStatus || undefined
+        );
+        setMasterySessions(sessions);
+        setItems([]);
+        setTotalPages(0);
+      } else {
+        const [contentRes, sessionsRes] = await Promise.all([
+          contentService.getAdminContent(
+            filterCategoryId || undefined,
+            filterStatus || undefined,
+            page,
+            15
+          ),
+          !filterCategoryId && page === 0
+            ? masteryService.getAdminSessions(undefined, filterStatus || undefined)
+            : Promise.resolve([])
+        ]);
+        setItems(contentRes.content);
+        setTotalPages(contentRes.totalPages);
+        setMasterySessions(sessionsRes);
+      }
     } catch {
       setError('Unable to load content items.');
     } finally {
@@ -69,12 +103,21 @@ export function AdminContentSection() {
 
   useEffect(() => {
     loadContent();
-  }, [filterCategoryId, filterStatus, page]);
+  }, [filterCategoryId, filterStatus, page, categories.length]);
 
   const openCreate = () => {
+    const defaultCategoryId = filterCategoryId || categories[0]?.id || '';
+    const defaultCat = categories.find((c) => c.id === defaultCategoryId);
+    const nextOrder =
+      defaultCat?.moduleType === 'MASTERY'
+        ? masterySessions.filter((s) => s.courseSlug === defaultCat.slug).length + 1
+        : 1;
+
     setEditingId(null);
+    setEditingKind(defaultCat?.moduleType === 'MASTERY' ? 'MASTERY' : 'CONTENT');
     setForm({
-      categoryId: categories[0]?.id || '',
+      categoryId: defaultCategoryId,
+      sessionNumber: nextOrder,
       title: '',
       shortDescription: '',
       detailedDescription: '',
@@ -83,7 +126,7 @@ export function AdminContentSection() {
       thumbnailUrl: 'https://images.unsplash.com/photo-1506126613408-eca07ce68773?auto=format&fit=crop&w=900&q=80',
       videoUrl: '',
       supportingResources: '',
-      displayOrder: 1,
+      displayOrder: nextOrder,
       publicationStatus: 'PUBLISHED'
     });
     setShowForm(true);
@@ -93,8 +136,10 @@ export function AdminContentSection() {
 
   const openEdit = (item: ContentItemDetail) => {
     setEditingId(item.id);
+    setEditingKind('CONTENT');
     setForm({
       categoryId: item.categoryId,
+      sessionNumber: 1,
       title: item.title,
       shortDescription: item.shortDescription,
       detailedDescription: item.detailedDescription,
@@ -111,23 +156,68 @@ export function AdminContentSection() {
     setError('');
   };
 
+  const openEditMasterySession = (session: AdminMasterySession) => {
+    const matchingCategory = categories.find((c) => c.slug === session.courseSlug);
+    setEditingId(session.id);
+    setEditingKind('MASTERY');
+    setForm({
+      categoryId: matchingCategory?.id || categories[0]?.id || '',
+      sessionNumber: session.sessionNumber,
+      title: session.title,
+      shortDescription: session.description,
+      detailedDescription: session.description,
+      educationalText: session.educationalText,
+      mediaType: session.mediaType,
+      thumbnailUrl: session.thumbnailUrl,
+      videoUrl: session.videoUrl || '',
+      supportingResources: '',
+      displayOrder: session.displayOrder,
+      publicationStatus: session.publicationStatus
+    });
+    setShowForm(true);
+    setFeedback('');
+    setError('');
+  };
+
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     setSaving(true);
     setError('');
     setFeedback('');
     try {
-      const payload = {
-        ...form,
-        videoUrl: form.videoUrl.trim() || undefined,
-        supportingResources: form.supportingResources.trim() || undefined
-      };
-      if (editingId) {
-        await contentService.updateContent(editingId, payload);
-        setFeedback('Content item updated.');
+      if (isMasteryForm && formCategory) {
+        const masteryPayload = {
+          courseSlug: formCategory.slug,
+          sessionNumber: form.sessionNumber,
+          title: form.title,
+          description: form.shortDescription,
+          educationalText: form.educationalText,
+          mediaType: form.mediaType,
+          thumbnailUrl: form.thumbnailUrl,
+          videoUrl: form.videoUrl.trim() || undefined,
+          displayOrder: form.displayOrder,
+          publicationStatus: form.publicationStatus
+        };
+        if (editingId) {
+          await masteryService.updateAdminSession(editingId, masteryPayload);
+          setFeedback('Mastery session updated.');
+        } else {
+          await masteryService.createAdminSession(masteryPayload);
+          setFeedback('Mastery session created.');
+        }
       } else {
-        await contentService.createContent(payload);
-        setFeedback('Content item created.');
+        const payload = {
+          ...form,
+          videoUrl: form.videoUrl.trim() || undefined,
+          supportingResources: form.supportingResources.trim() || undefined
+        };
+        if (editingId) {
+          await contentService.updateContent(editingId, payload);
+          setFeedback('Content item updated.');
+        } else {
+          await contentService.createContent(payload);
+          setFeedback('Content item created.');
+        }
       }
       setShowForm(false);
       await loadContent();
@@ -151,6 +241,18 @@ export function AdminContentSection() {
       await loadContent();
     } catch {
       setError('Failed to archive content item.');
+    }
+  };
+
+  const handleArchiveMasterySession = async (id: string) => {
+    setError('');
+    setFeedback('');
+    try {
+      await masteryService.archiveAdminSession(id);
+      setFeedback('Mastery session archived.');
+      await loadContent();
+    } catch {
+      setError('Failed to archive mastery session.');
     }
   };
 
@@ -192,7 +294,7 @@ export function AdminContentSection() {
           onClick={openCreate}
           className="wellness-btn-primary px-4 py-2.5 text-xs inline-flex items-center justify-center gap-1.5"
         >
-          <Plus className="w-4 h-4" /> New Content
+          <Plus className="w-4 h-4" /> {isMasteryFilter ? 'New Session' : 'New Content'}
         </button>
       </div>
 
@@ -211,7 +313,13 @@ export function AdminContentSection() {
         <form onSubmit={handleSave} className="wellness-card p-5 space-y-3">
           <div className="flex items-center justify-between">
             <h3 className="font-display font-bold text-sm text-[#111315]">
-              {editingId ? 'Edit Content Item' : 'Create Content Item'}
+              {editingId
+                ? isMasteryForm
+                  ? 'Edit Mastery Session'
+                  : 'Edit Content Item'
+                : isMasteryForm
+                  ? 'Create Mastery Session'
+                  : 'Create Content Item'}
             </h3>
             <button type="button" onClick={() => setShowForm(false)} aria-label="Close form" className="text-slate-400">
               <X className="w-4 h-4" />
@@ -220,9 +328,23 @@ export function AdminContentSection() {
           <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
             <select
               required
+              disabled={Boolean(editingId)}
               value={form.categoryId}
-              onChange={(e) => setForm({ ...form, categoryId: e.target.value })}
-              className="wellness-input"
+              onChange={(e) => {
+                const nextCatId = e.target.value;
+                const nextCat = categories.find((c) => c.id === nextCatId);
+                const nextOrder =
+                  nextCat?.moduleType === 'MASTERY'
+                    ? masterySessions.filter((s) => s.courseSlug === nextCat.slug).length + 1
+                    : form.displayOrder;
+                setForm({
+                  ...form,
+                  categoryId: nextCatId,
+                  sessionNumber: nextOrder,
+                  displayOrder: nextOrder
+                });
+              }}
+              className="wellness-input disabled:opacity-60"
             >
               {categories.map((c) => (
                 <option key={c.id} value={c.id}>
@@ -240,6 +362,21 @@ export function AdminContentSection() {
               <option value="ARCHIVED">Archived</option>
             </select>
           </div>
+          {isMasteryForm && (
+            <div className="flex items-center gap-2.5">
+              <label className="text-xs font-semibold text-slate-500">Session #</label>
+              <input
+                type="number"
+                min={1}
+                required
+                value={form.sessionNumber}
+                onChange={(e) =>
+                  setForm({ ...form, sessionNumber: Math.max(1, Number(e.target.value) || 1) })
+                }
+                className="wellness-input w-24"
+              />
+            </div>
+          )}
           <input
             type="text"
             required
@@ -253,17 +390,19 @@ export function AdminContentSection() {
             required
             value={form.shortDescription}
             onChange={(e) => setForm({ ...form, shortDescription: e.target.value })}
-            placeholder="Short description"
+            placeholder={isMasteryForm ? 'Session description' : 'Short description'}
             className="wellness-input"
           />
-          <textarea
-            rows={2}
-            required
-            value={form.detailedDescription}
-            onChange={(e) => setForm({ ...form, detailedDescription: e.target.value })}
-            placeholder="Detailed description"
-            className="wellness-input"
-          />
+          {!isMasteryForm && (
+            <textarea
+              rows={2}
+              required
+              value={form.detailedDescription}
+              onChange={(e) => setForm({ ...form, detailedDescription: e.target.value })}
+              placeholder="Detailed description"
+              className="wellness-input"
+            />
+          )}
           <textarea
             rows={3}
             required
@@ -272,7 +411,16 @@ export function AdminContentSection() {
             placeholder="Educational guide text"
             className="wellness-input"
           />
-          <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+          {!isMasteryForm && (
+            <textarea
+              rows={2}
+              value={form.supportingResources}
+              onChange={(e) => setForm({ ...form, supportingResources: e.target.value })}
+              placeholder="Supporting resources (optional links or notes)"
+              className="wellness-input"
+            />
+          )}
+          <div className="grid grid-cols-1 gap-2.5">
             <select
               value={form.mediaType}
               onChange={(e) => setForm({ ...form, mediaType: e.target.value as MediaType })}
@@ -281,13 +429,10 @@ export function AdminContentSection() {
               <option value="IMAGE_PLACEHOLDER">Image Placeholder</option>
               <option value="VIDEO">Video</option>
             </select>
-            <input
-              type="url"
-              required
+            <ThumbnailField
               value={form.thumbnailUrl}
-              onChange={(e) => setForm({ ...form, thumbnailUrl: e.target.value })}
-              placeholder="Thumbnail URL"
-              className="wellness-input sm:col-span-2"
+              onChange={(nextUrl) => setForm({ ...form, thumbnailUrl: nextUrl })}
+              placeholder="Thumbnail / placeholder image URL or upload"
             />
           </div>
           {form.mediaType === 'VIDEO' && (
@@ -325,48 +470,90 @@ export function AdminContentSection() {
             <div key={i} className="h-20 rounded-[24px] bg-slate-200/70 animate-pulse" />
           ))}
         </div>
-      ) : items.length === 0 ? (
+      ) : items.length === 0 && masterySessions.length === 0 ? (
         <div className="wellness-card p-8 text-center text-sm text-slate-500">No content items found.</div>
       ) : (
-        items.map((item) => (
-          <div key={item.id} className="wellness-card p-4 flex items-center justify-between gap-3">
-            <div className="flex items-center gap-3 min-w-0">
-              <img src={item.thumbnailUrl} alt={item.title} className="h-12 w-16 rounded-xl object-cover shrink-0" />
-              <div className="min-w-0">
-                <div className="flex items-center gap-2">
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 bg-[#F2F4EE] px-2 py-0.5 rounded-full">
-                    {item.categoryName}
-                  </span>
-                  <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full">
-                    {item.publicationStatus}
-                  </span>
+        <>
+          {masterySessions.map((session) => (
+            <div key={session.id} className="wellness-card p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <img src={resolveMediaUrl(session.thumbnailUrl)} alt={session.title} className="h-12 w-16 rounded-xl object-cover shrink-0" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 flex-wrap">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 bg-[#F2F4EE] px-2 py-0.5 rounded-full">
+                      {session.courseTitle} · Session {session.sessionNumber}
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full">
+                      {session.publicationStatus}
+                    </span>
+                  </div>
+                  <p className="font-bold text-sm text-[#111315] truncate mt-1">{session.title}</p>
+                  <p className="text-xs text-slate-500 truncate">{session.description}</p>
                 </div>
-                <p className="font-bold text-sm text-[#111315] truncate mt-1">{item.title}</p>
-                <p className="text-xs text-slate-500 truncate">{item.shortDescription}</p>
               </div>
-            </div>
-            <div className="flex items-center gap-1.5 shrink-0">
-              <button
-                type="button"
-                onClick={() => openEdit(item)}
-                className="p-2 rounded-full bg-[#F2F4EE] hover:bg-lime-100 text-slate-700"
-                aria-label="Edit content"
-              >
-                <Edit3 className="w-4 h-4" />
-              </button>
-              {item.publicationStatus !== 'ARCHIVED' && (
+              <div className="flex items-center gap-1.5 shrink-0">
                 <button
                   type="button"
-                  onClick={() => handleArchive(item.id)}
-                  className="p-2 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700"
-                  aria-label="Archive content"
+                  onClick={() => openEditMasterySession(session)}
+                  className="p-2 rounded-full bg-[#F2F4EE] hover:bg-lime-100 text-slate-700"
+                  aria-label="Edit mastery session"
                 >
-                  <Archive className="w-4 h-4" />
+                  <Edit3 className="w-4 h-4" />
                 </button>
-              )}
+                {session.publicationStatus !== 'ARCHIVED' && (
+                  <button
+                    type="button"
+                    onClick={() => handleArchiveMasterySession(session.id)}
+                    className="p-2 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700"
+                    aria-label="Archive mastery session"
+                  >
+                    <Archive className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
             </div>
-          </div>
-        ))
+          ))}
+
+          {items.map((item) => (
+            <div key={item.id} className="wellness-card p-4 flex items-center justify-between gap-3">
+              <div className="flex items-center gap-3 min-w-0">
+                <img src={resolveMediaUrl(item.thumbnailUrl)} alt={item.title} className="h-12 w-16 rounded-xl object-cover shrink-0" />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-slate-700 bg-[#F2F4EE] px-2 py-0.5 rounded-full">
+                      {item.categoryName}
+                    </span>
+                    <span className="text-[10px] font-bold uppercase tracking-wider text-emerald-800 bg-emerald-50 px-2 py-0.5 rounded-full">
+                      {item.publicationStatus}
+                    </span>
+                  </div>
+                  <p className="font-bold text-sm text-[#111315] truncate mt-1">{item.title}</p>
+                  <p className="text-xs text-slate-500 truncate">{item.shortDescription}</p>
+                </div>
+              </div>
+              <div className="flex items-center gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onClick={() => openEdit(item)}
+                  className="p-2 rounded-full bg-[#F2F4EE] hover:bg-lime-100 text-slate-700"
+                  aria-label="Edit content"
+                >
+                  <Edit3 className="w-4 h-4" />
+                </button>
+                {item.publicationStatus !== 'ARCHIVED' && (
+                  <button
+                    type="button"
+                    onClick={() => handleArchive(item.id)}
+                    className="p-2 rounded-full bg-rose-50 hover:bg-rose-100 text-rose-700"
+                    aria-label="Archive content"
+                  >
+                    <Archive className="w-4 h-4" />
+                  </button>
+                )}
+              </div>
+            </div>
+          ))}
+        </>
       )}
 
       {totalPages > 1 && (

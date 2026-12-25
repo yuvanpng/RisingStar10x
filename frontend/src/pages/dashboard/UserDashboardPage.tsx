@@ -8,6 +8,7 @@ import {
   Check,
   CheckSquare,
   ChevronDown,
+  ChevronLeft,
   ChevronRight,
   Compass,
   Flame,
@@ -18,6 +19,7 @@ import {
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { dashboardService } from '../../services/dashboardService';
 import { useAuth } from '../../context/AuthContext';
+import { resolveMediaUrl } from '../../utils/mediaUrl';
 import type { UserDashboardResponse } from '../../types';
 import axios from 'axios';
 
@@ -32,20 +34,26 @@ export function UserDashboardPage() {
   const navigate = useNavigate();
   const [data, setData] = useState<UserDashboardResponse | null>(null);
   const [loading, setLoading] = useState(true);
+  const [switchingDate, setSwitchingDate] = useState(false);
+  const [selectedDate, setSelectedDate] = useState<string | null>(null);
   const [error, setError] = useState('');
   const [showNotifications, setShowNotifications] = useState(false);
   const [togglingHabitId, setTogglingHabitId] = useState<string | null>(null);
   const [showOffDayHabits, setShowOffDayHabits] = useState(false);
 
-  const loadDashboard = () => {
+  const loadDashboard = (dateParam: string | null = selectedDate, isDateSwitch = false) => {
     if (user && user.accountStatus !== 'ACTIVE') {
       setLoading(false);
       return;
     }
-    setLoading(true);
+    if (isDateSwitch) {
+      setSwitchingDate(true);
+    } else {
+      setLoading(true);
+    }
     setError('');
     dashboardService
-      .getDashboard()
+      .getDashboard(dateParam ?? undefined)
       .then(setData)
       .catch((err) => {
         if (axios.isAxiosError(err) && err.response?.status === 403) {
@@ -54,12 +62,15 @@ export function UserDashboardPage() {
           setError('Unable to load your dashboard right now.');
         }
       })
-      .finally(() => setLoading(false));
+      .finally(() => {
+        setLoading(false);
+        setSwitchingDate(false);
+      });
   };
 
   useEffect(() => {
-    loadDashboard();
-  }, [navigate, user?.accountStatus]);
+    loadDashboard(selectedDate, data !== null);
+  }, [navigate, user?.accountStatus, selectedDate]);
 
   const handleMarkRead = async (id: string) => {
     if (!data) return;
@@ -90,7 +101,7 @@ export function UserDashboardPage() {
   };
 
   const handleToggleHabit = async (habitId: string) => {
-    if (!data || togglingHabitId) return;
+    if (!data || togglingHabitId || !isViewingToday) return;
     const prevHabits = data.todayHabits;
     const target = prevHabits.find((h) => h.id === habitId);
     if (!target || !target.scheduledToday) return;
@@ -110,23 +121,38 @@ export function UserDashboardPage() {
 
     try {
       const res = await dashboardService.toggleHabit(habitId);
-      setData((curr) =>
-        curr
-          ? {
-              ...curr,
-              todayHabits: curr.todayHabits.map((h) =>
-                h.id === habitId
-                  ? {
-                      ...h,
-                      completedToday: res.completedToday,
-                      completedThisWeek: res.completedThisWeek,
-                      weeklyTarget: res.weeklyTarget
-                    }
-                  : h
-              )
-            }
-          : curr
-      );
+      setData((curr) => {
+        if (!curr) return curr;
+        const updatedHabits = curr.todayHabits.map((h) =>
+          h.id === habitId
+            ? {
+                ...h,
+                completedToday: res.completedToday,
+                completedThisWeek: res.completedThisWeek,
+                weeklyTarget: res.weeklyTarget
+              }
+            : h
+        );
+        const dueHabits = updatedHabits.filter((h) => h.scheduledToday);
+        const completedHabits = dueHabits.filter((h) => h.completedToday).length;
+        const yogaDone = curr.todayActivities.some(
+          (a) => a.id === 'yoga-today' && a.progressPercent >= 100
+        );
+        const completedTasks = (yogaDone ? 1 : 0) + completedHabits;
+        const totalTasks = 1 + dueHabits.length;
+        const allCompleted = totalTasks > 0 && completedTasks >= totalTasks;
+        const targetDay = curr.selectedDate || curr.businessDateIst;
+
+        return {
+          ...curr,
+          todayHabits: updatedHabits,
+          weekSummaries: curr.weekSummaries?.map((s) =>
+            s.date === targetDay
+              ? { ...s, allCompleted, completedTasks, totalTasks }
+              : s
+          )
+        };
+      });
     } catch {
       setData((curr) => (curr ? { ...curr, todayHabits: prevHabits } : curr));
     } finally {
@@ -154,7 +180,7 @@ export function UserDashboardPage() {
       <div className="min-h-screen bg-[#F7F8F5] flex items-center justify-center px-4">
         <div className="wellness-card p-6 max-w-sm w-full text-center space-y-3">
           <p className="text-sm font-semibold text-rose-700">{error || 'Dashboard unavailable.'}</p>
-          <button onClick={loadDashboard} className="wellness-btn-primary px-5 py-2.5 text-xs">
+          <button onClick={() => loadDashboard(selectedDate)} className="wellness-btn-primary px-5 py-2.5 text-xs">
             Retry
           </button>
         </div>
@@ -162,17 +188,58 @@ export function UserDashboardPage() {
     );
   }
 
+  const formatIsoDate = (d: Date) => {
+    const y = d.getFullYear();
+    const m = String(d.getMonth() + 1).padStart(2, '0');
+    const day = String(d.getDate()).padStart(2, '0');
+    return `${y}-${m}-${day}`;
+  };
+
+  const shiftIsoDate = (iso: string, deltaDays: number) => {
+    const d = new Date(`${iso}T00:00:00`);
+    d.setDate(d.getDate() + deltaDays);
+    return formatIsoDate(d);
+  };
+
   const firstName = data.user.fullName.split(' ')[0];
-  const today = data.businessDateIst ? new Date(`${data.businessDateIst}T00:00:00`) : new Date();
+  const todayStr = data.businessDateIst || formatIsoDate(new Date());
+  const activeDateStr = data.selectedDate || todayStr;
+  const activeDateObj = new Date(`${activeDateStr}T00:00:00`);
+  const yesterdayStr = shiftIsoDate(todayStr, -1);
+  const isViewingToday = activeDateStr === todayStr;
+  const isViewingYesterday = activeDateStr === yesterdayStr;
+
+  const summaryByDate = new Map(
+    (data.weekSummaries || []).map((s) => [s.date, s])
+  );
+
   const weekDays = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date(today);
-    d.setDate(today.getDate() - today.getDay() + i);
+    const d = new Date(activeDateObj);
+    d.setDate(activeDateObj.getDate() - activeDateObj.getDay() + i);
+    const iso = formatIsoDate(d);
+    const summary = summaryByDate.get(iso);
     return {
+      iso,
       label: d.toLocaleDateString('en-US', { weekday: 'short' }),
       num: d.getDate(),
-      isToday: d.toDateString() === today.toDateString()
+      isToday: iso === todayStr,
+      isSelected: iso === activeDateStr,
+      isFuture: iso > todayStr,
+      allCompleted: summary?.allCompleted ?? false,
+      completedTasks: summary?.completedTasks ?? 0,
+      totalTasks: summary?.totalTasks ?? 0
     };
   });
+
+  const planHeading = isViewingToday
+    ? "Today's plan"
+    : isViewingYesterday
+      ? "Yesterday's plan"
+      : activeDateObj.toLocaleDateString('en-IN', {
+          weekday: 'short',
+          month: 'short',
+          day: 'numeric'
+        });
 
   return (
     <div className="min-h-screen bg-[#F7F8F5] pb-28">
@@ -269,29 +336,99 @@ export function UserDashboardPage() {
 
         {/* Title + 7-Day Week Strip */}
         <section className="space-y-3">
-          <div className="flex items-end justify-between">
-            <h1 className="font-display text-3xl font-extrabold text-[#111315] tracking-tight">
-              Today&apos;s plan
-            </h1>
-            <span className="text-xs font-semibold text-slate-400">
-              {today.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
-            </span>
+          <div className="flex items-end justify-between gap-2">
+            <div>
+              <h1 className="font-display text-3xl font-extrabold text-[#111315] tracking-tight">
+                {planHeading}
+              </h1>
+              {!isViewingToday && (
+                <p className="text-xs font-medium text-slate-500 mt-0.5">
+                  Viewing previous day progress
+                </p>
+              )}
+            </div>
+            <div className="flex items-center gap-1.5">
+              {!isViewingToday && (
+                <button
+                  type="button"
+                  onClick={() => setSelectedDate(null)}
+                  className="rounded-full bg-[#111315] text-white px-2.5 py-1 text-[11px] font-bold hover:bg-slate-800 transition"
+                >
+                  Today
+                </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setSelectedDate(shiftIsoDate(activeDateStr, -1))}
+                disabled={switchingDate}
+                aria-label="Previous day"
+                className="h-7 w-7 rounded-full bg-white border border-slate-200/80 flex items-center justify-center text-slate-600 hover:border-slate-300 disabled:opacity-40 transition"
+              >
+                <ChevronLeft className="w-3.5 h-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  const next = shiftIsoDate(activeDateStr, 1);
+                  setSelectedDate(next >= todayStr ? null : next);
+                }}
+                disabled={isViewingToday || switchingDate}
+                aria-label="Next day"
+                className="h-7 w-7 rounded-full bg-white border border-slate-200/80 flex items-center justify-center text-slate-600 hover:border-slate-300 disabled:opacity-40 transition"
+              >
+                <ChevronRight className="w-3.5 h-3.5" />
+              </button>
+              <span className="text-xs font-semibold text-slate-400 pl-1">
+                {activeDateObj.toLocaleDateString('en-IN', { month: 'short', year: 'numeric' })}
+              </span>
+            </div>
           </div>
 
-          <div className="grid grid-cols-7 gap-1.5 pt-1">
+          <div
+            className={`grid grid-cols-7 gap-1.5 pt-1 transition-opacity ${
+              switchingDate ? 'opacity-60' : 'opacity-100'
+            }`}
+          >
             {weekDays.map((d) => (
-              <div key={d.label} className="flex flex-col items-center gap-1">
-                <span className="text-[11px] font-medium text-slate-400">{d.label}</span>
+              <button
+                key={d.iso}
+                type="button"
+                disabled={d.isFuture || switchingDate}
+                onClick={() => setSelectedDate(d.isToday ? null : d.iso)}
+                aria-label={`${d.label} ${d.num}${d.allCompleted ? ', all tasks completed' : ''}`}
+                className={`flex flex-col items-center gap-1 group ${
+                  d.isFuture ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+                }`}
+              >
+                <span
+                  className={`text-[11px] font-medium ${
+                    d.isSelected ? 'text-[#111315] font-bold' : 'text-slate-400'
+                  }`}
+                >
+                  {d.label}
+                </span>
                 <div
-                  className={`h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold transition ${
-                    d.isToday
-                      ? 'bg-[#111315] text-white shadow-md'
-                      : 'bg-white text-slate-600 border border-slate-200/60'
+                  className={`relative h-9 w-9 rounded-full flex items-center justify-center text-xs font-bold transition ${
+                    d.isSelected
+                      ? d.allCompleted
+                        ? 'bg-[#111315] text-white shadow-md ring-2 ring-emerald-500'
+                        : 'bg-[#111315] text-white shadow-md'
+                      : d.allCompleted
+                        ? 'bg-emerald-50 text-emerald-800 border-2 border-emerald-400 group-hover:border-emerald-500'
+                        : 'bg-white text-slate-600 border border-slate-200/60 group-hover:border-lime-400'
                   }`}
                 >
                   {d.num}
+                  {d.allCompleted && (
+                    <span
+                      className="absolute -top-1 -right-1 h-4 w-4 rounded-full bg-emerald-500 text-white flex items-center justify-center shadow-sm ring-2 ring-[#F7F8F5]"
+                      aria-hidden="true"
+                    >
+                      <Check className="w-2.5 h-2.5 stroke-[3.5]" />
+                    </span>
+                  )}
                 </div>
-              </div>
+              </button>
             ))}
           </div>
         </section>
@@ -404,6 +541,11 @@ export function UserDashboardPage() {
                   <h2 className="font-display font-bold text-base text-[#111315]">
                     Habit Checklist
                   </h2>
+                  {!isViewingToday && (
+                    <span className="rounded-full bg-slate-200/70 px-2 py-0.5 text-[10px] font-semibold text-slate-600">
+                      Read-only
+                    </span>
+                  )}
                 </div>
                 {dueHabits.length > 0 && (
                   <span
@@ -441,12 +583,16 @@ export function UserDashboardPage() {
                     <button
                       key={habit.id}
                       type="button"
-                      disabled={togglingHabitId === habit.id}
+                      disabled={togglingHabitId === habit.id || !isViewingToday}
                       onClick={() => handleToggleHabit(habit.id)}
-                      className={`w-full text-left rounded-[22px] bg-white border p-3.5 shadow-sm flex items-center gap-3.5 transition active:scale-[0.99] min-h-[60px] ${
+                      className={`w-full text-left rounded-[22px] bg-white border p-3.5 shadow-sm flex items-center gap-3.5 transition min-h-[60px] ${
+                        isViewingToday ? 'active:scale-[0.99]' : 'cursor-default opacity-90'
+                      } ${
                         habit.completedToday
                           ? 'border-emerald-200/90 bg-emerald-50/30'
-                          : 'border-slate-200/70 hover:border-lime-300'
+                          : isViewingToday
+                            ? 'border-slate-200/70 hover:border-lime-300'
+                            : 'border-slate-200/70'
                       }`}
                     >
                       <span
@@ -588,7 +734,7 @@ export function UserDashboardPage() {
                 >
                   <div className="relative aspect-[16/10] bg-slate-100 overflow-hidden">
                     <img
-                      src={cat.thumbnailUrl}
+                      src={resolveMediaUrl(cat.thumbnailUrl)}
                       alt={cat.title}
                       loading="lazy"
                       className="w-full h-full object-cover"
